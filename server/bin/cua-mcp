@@ -1,24 +1,47 @@
 #!/bin/sh
-# Mecua: runs the locally installed Codex Computer Use runtime as a stdio MCP server.
-# The runtime's tool descriptions and policies are read at launch from the Codex
-# plugin already installed on this Mac; none of that text ships with Mecua.
+# MECUA: runs the Codex Computer Use runtime on this Mac as a stdio MCP server,
+# with MECUA's own Kit loaded on top. The runtime's tool descriptions and
+# policies are read at launch from the installed Codex plugin; none of that
+# text ships with MECUA.
 set -eu
 
-CUA_HOME=${CUA_HOME:-"$HOME/.codex/computer-use/cua_node"}
-export CODEX_HOME=${CODEX_HOME:-"$HOME/.codex"}
-export NODE_REPL_NODE_PATH="$CUA_HOME/bin/node"
-export NODE_REPL_NODE_MODULE_DIRS="$CUA_HOME/lib/node_modules"
-export NODE_REPL_TRUSTED_CODE_PATHS="$CODEX_HOME:$NODE_REPL_NODE_MODULE_DIRS"
-export SKY_CUA_SERVICE_PATH=${SKY_CUA_SERVICE_PATH:-"$HOME/.codex/computer-use/Codex Computer Use.app"}
-export CODEX_CLI_PATH=${CODEX_CLI_PATH:-"$HOME/.codex/packages/standalone/current/bin/codex"}
+# Follow symlinks (e.g. ~/.local/bin/mecua) to the real install folder.
+SELF=$0
+while [ -L "$SELF" ]; do
+  target=$(readlink "$SELF")
+  case "$target" in /*) SELF=$target ;; *) SELF=$(dirname -- "$SELF")/$target ;; esac
+done
+MECUA_ROOT=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd -P)
+export MECUA_ROOT
+. "$MECUA_ROOT/lib/discover.sh"
 
-fail() { printf 'cua-mcp: missing dependency: %s\n' "$1" >&2; exit 1; }
-for executable in "$CUA_HOME/bin/node_repl" "$NODE_REPL_NODE_PATH" "$CODEX_CLI_PATH" "$SKY_CUA_SERVICE_PATH/Contents/MacOS/SkyComputerUseService"; do
-  [ -x "$executable" ] || fail "$executable"
+fail() { printf 'mecua: %s\nRun `mecua doctor` for help.\n' "$1" >&2; exit 1; }
+
+mecua_find_runtime || fail "Codex Computer Use runtime not found. Install the Codex app and enable Computer Use, or set CUA_HOME."
+mecua_find_helper || fail "Codex Computer Use helper not found. Enable Computer Use in the Codex app once, or set SKY_CUA_SERVICE_PATH."
+for directory in "$CUA_HOME/lib/node_modules/@oai/sky" "$CUA_HOME/lib/node_modules/@oai/browser-desktop"; do
+  [ -d "$directory" ] || fail "runtime is incomplete: missing $directory"
 done
-for directory in "$NODE_REPL_NODE_MODULE_DIRS" "$NODE_REPL_NODE_MODULE_DIRS/@oai/cua" "$NODE_REPL_NODE_MODULE_DIRS/@oai/sky" "$NODE_REPL_NODE_MODULE_DIRS/@oai/browser-desktop"; do
-  [ -d "$directory" ] || fail "$directory"
-done
+
+export CODEX_HOME=${CODEX_HOME:-"$HOME/.codex"}
+export SKY_CUA_SERVICE_PATH
+export NODE_REPL_NODE_PATH="$CUA_HOME/bin/node"
+
+# Codex's modules first, then MECUA's Kit.
+KIT_MODULES="$MECUA_ROOT/kit/node_modules"
+export NODE_REPL_NODE_MODULE_DIRS="$CUA_HOME/lib/node_modules:$KIT_MODULES"
+export NODE_REPL_TRUSTED_CODE_PATHS="$CODEX_HOME:$CUA_HOME/lib/node_modules:$KIT_MODULES"
+
+# The Codex CLI is optional. With it, the runtime keeps Codex's sandboxed
+# execution; without it, the runtime starts its JavaScript kernel directly.
+SANDBOX_FLAG=""
+if mecua_find_cli; then
+  export CODEX_CLI_PATH
+else
+  unset CODEX_CLI_PATH 2>/dev/null || true
+  SANDBOX_FLAG="--disable-sandbox"
+fi
+export MECUA_SANDBOX_FLAG="$SANDBOX_FLAG"
 
 # Structural defaults; the installed plugin's values replace these when present.
 export NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS=${NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS:-1000}
@@ -66,19 +89,24 @@ if (fromPlugin) {
     if (!OWN.has(key) && typeof value === "string") env[key] = value;
   }
 } else {
-  console.error("cua-mcp: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
+  console.error("mecua: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
 }
 
-const child = spawn(process.argv[1], process.argv.slice(2), { env, stdio: "inherit" });
+// Load MECUA Kit after the runtime. A Kit problem never stops the server.
+env.NODE_REPL_JS_BANNER = (env.NODE_REPL_JS_BANNER ?? "") +
+  "try { await import(\"@mecua/kit\"); } catch (error) { console.error(\"mecua: kit unavailable:\", error?.message ?? error); }\n";
+
+const flags = ["--require-browser-access", ...(env.MECUA_SANDBOX_FLAG ? [env.MECUA_SANDBOX_FLAG] : [])];
+const child = spawn(process.argv[1], [...flags, ...process.argv.slice(2)], { env, stdio: "inherit" });
 const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of signals) process.on(signal, () => child.kill(signal));
-child.on("error", (error) => { console.error("cua-mcp: " + error.message); process.exitCode = 1; });
+child.on("error", (error) => { console.error("mecua: " + error.message); process.exitCode = 1; });
 child.on("exit", (code, signal) => {
   for (const name of signals) process.removeAllListeners(name);
   if (signal) process.kill(process.pid, signal);
   else process.exitCode = code ?? 1;
 });
-' "$0" "$@"
+' "$CUA_HOME/bin/node_repl" "$@"
 fi
 
-exec "$CUA_HOME/bin/node_repl" --require-browser-access "$@"
+exec "$CUA_HOME/bin/node_repl" --require-browser-access $SANDBOX_FLAG "$@"

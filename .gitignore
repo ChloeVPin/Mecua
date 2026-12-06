@@ -16,3 +16,6 @@ server/runtime
 .ssr
 .vercel
 .env*
+
+# MECUA Kit ships inside the server payload
+!server/kit/node_modules/

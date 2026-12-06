@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -26,6 +27,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax
-        run: sh -n server/bin/cua-mcp && sh -n server/smoke-test.sh
-      - name: MCP configs
-        run: for f in server/mcp/*.json; do python3 -m json.tool "$f" > /dev/null; done
+        run: |
+          for f in install.sh server/bin/cua-mcp server/bin/mecua server/lib/discover.sh server/smoke-test.sh; do
+            sh -n "$f"
+          done
+      - name: JSON
+        run: |
+          for f in server/mcp/*.json server/compat.json server/kit/node_modules/@mecua/kit/package.json; do
+            python3 -m json.tool "$f" > /dev/null
+          done
+      - name: Versions agree
+        run: |
+          v=$(cat server/VERSION)
+          grep -q "\"version\": \"$v\"" server/kit/node_modules/@mecua/kit/package.json
+          grep -q "\"version\": \"$v\"" site/package.json
+          grep -q "^## $v" CHANGELOG.md
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: mecua version and help
+        run: |
+          server/bin/mecua version
+          server/bin/mecua help
+      - name: Doctor fails cleanly without Codex
+        run: |
+          set +e
+          out=$(server/bin/mecua doctor --ci 2>&1); code=$?
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "doctor should fail without Codex"; exit 1; }
+          echo "$out" | grep -q "runtime not found"
+      - name: Installer from this checkout
+        run: |
+          MECUA_SOURCE="$PWD" sh install.sh || true
+          test -x "$HOME/.mecua/bin/cua-mcp"
+          test -L "$HOME/.local/bin/mecua"
+          "$HOME/.local/bin/mecua" version
