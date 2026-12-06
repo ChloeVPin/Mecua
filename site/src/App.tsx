@@ -26,8 +26,7 @@ export default function App() {
         </p>
       </header>
 
-
-
+      <main>
       <section className="stage-wrap" aria-label="Demo video">
         <div className="video-stage" id="video-stage">
           <HeroVideo />
@@ -45,13 +44,13 @@ export default function App() {
         <CommandPill />
       </section>
 
-      <main className="col">
+      <div className="col">
         <section className="how-section" id="how-section">
           <div>
             <h2 className="statement-heading">How it works</h2>
             <p className="how-copy">
               MECUA runs locally on Apple Silicon macOS (about 247 MB). Any
-              MCP-capable client, including Claude Code and Molly, talks to it
+              MCP-capable client, including Claude Code and opencode, talks to it
               over stdio. The agent sees the screen, reads the accessibility
               tree, and drives the mouse and keyboard through Codex Computer
               Use. Verified opening Calculator, entering 17 × 23, reading 391
@@ -109,7 +108,7 @@ export default function App() {
             </article>
           </div>
         </section>
-      </main>
+      </div>
 
       <section className="closing-section">
         <h2 className="statement-heading">
@@ -121,6 +120,8 @@ export default function App() {
           <CommandPill />
         </div>
       </section>
+
+      </main>
 
       <footer className="col site-footer" id="footer-links">
         <div className="footer-links-col">
@@ -134,7 +135,7 @@ export default function App() {
 
         <div className="footer-legal-col">
           <p className="footer-copyright">
-            © 2026 MECUA. All rights reserved.
+            © 2026 MECUA · MIT License
           </p>
           <p className="footer-disclaimer">
             Unofficial, personal-use packaging of Codex Computer Use for local

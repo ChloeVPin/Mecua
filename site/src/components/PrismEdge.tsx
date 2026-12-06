@@ -86,7 +86,9 @@ void main() {
   float f = clamp(1.0 - edge / reach, 0.0, 1.0);
   if (f <= 0.0) { outColor = vec4(0.0); return; }
 
-  vec2 s = glassAt(fc);
+  // The bend eases in from zero, so the rim meets the page with no seam.
+  float ease = smoothstep(0.0, 1.0, f);
+  vec2 s = mix(fc, glassAt(fc), ease);
   vec3 col = pageAt(s);
   float kk = uPrism * f * f;
   vec2 dir = normalize(vec2((fc.x - uRes.x * 0.5) * 0.45, fc.y - uRes.y * 0.5) + 1e-4);
@@ -105,7 +107,8 @@ void main() {
   vec3 ghost = hazeTint(pageAt(s - dir * 90.0 * uDpr * kk));
   col = mix(col, ghost, 0.28 * kk);
   col = mix(col, vec3(1.0), 0.09 * f);
-  outColor = vec4(col, smoothstep(0.0, 0.7, f) * 0.7);
+  // Opaque toward the edge: one refracted image, never a double.
+  outColor = vec4(col, smoothstep(0.0, 0.35, f));
 }
 `
 
@@ -385,9 +388,11 @@ export function PrismEdge() {
       gl.useProgram(program)
       gl.uniform2f(u.res, canvas.width, canvas.height)
       gl.uniform1f(u.dpr, dpr)
-      gl.uniform1f(u.glass, 0.14)
-      gl.uniform1f(u.reach, 1)
-      gl.uniform1f(u.prism, 0.25)
+      // Strength is in pixels; ease it on small screens so the rim stays subtle.
+      const small = w < 760
+      gl.uniform1f(u.glass, small ? 0.07 : 0.14)
+      gl.uniform1f(u.reach, small ? 0.75 : 1)
+      gl.uniform1f(u.prism, small ? 0.14 : 0.25)
       capture()
     }
 

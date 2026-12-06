@@ -1,24 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 
 /**
  * Hero showcase. AV1 WebM first (1.7 MB), H.264 MP4 fallback (7.9 MB).
- * Plays only while on screen; reduced-motion visitors get the poster and
- * native controls instead of autoplay.
+ * Starts when on screen and pauses when not. Reduced-motion visitors get the
+ * poster and native controls instead.
  */
 export function HeroVideo() {
   const ref = useRef<HTMLVideoElement>(null)
-  const [reduce, setReduce] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
-
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = () => setReduce(query.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
+  const reduce = useReducedMotion()
 
   useEffect(() => {
     const video = ref.current
@@ -54,7 +44,6 @@ export function HeroVideo() {
       muted
       loop
       playsInline
-      autoPlay={!reduce}
       controls={reduce}
       preload="auto"
       poster="/hero-poster.webp"
