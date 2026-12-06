@@ -13,3 +13,4 @@ dist-ssr
 # Never commit Codex runtime binaries
 server/dist
 server/runtime
+.ssr
