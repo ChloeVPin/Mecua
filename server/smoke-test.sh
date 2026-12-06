@@ -52,8 +52,8 @@ try:
  assert {'js','js_reset'}<=names,names
  print('PASS tools/list: '+', '.join(sorted(names)),flush=True)
  desc=next(x['description'] for x in listed if x['name']=='js')
- assert 'exactly one' in desc and 'cua.getApp' in desc
- print('PASS first-call rule advertised by server',flush=True)
+ if 'exactly one' in desc and 'cua.getApp' in desc:print('PASS first-call rule advertised by server',flush=True)
+ else:print('WARN Codex tool descriptions not found: agents get less guidance. Enable Computer Use in the Codex app.',flush=True)
  if mode=='--handshake':sys.exit(0)
  stage='first-call / open Calculator'
  result=js('let app = await cua.getApp("com.apple.calculator");')
@@ -90,7 +90,7 @@ try:
  request('tools/call',{'name':'js_reset','arguments':{}})
  print('PASS js_reset',flush=True)
 except Exception as e:
- print('FAIL '+stage+': '+str(e),flush=True)
+ print('FAIL '+stage+': '+(str(e) or e.__class__.__name__),flush=True)
  stages=['initialize','tools/list','first-call / open Calculator','Calculator clear','Calculator input','Calculator screenshot','quit Calculator','reset']
  if stage in stages:
   for blocked in stages[stages.index(stage)+1:]: print('FAIL '+blocked+': blocked by previous failure',flush=True)

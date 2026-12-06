@@ -40,9 +40,10 @@ else
   command -v curl >/dev/null 2>&1 || die "The installer needs curl."
   REF=${MECUA_REF:-}
   if [ -z "$REF" ]; then
-    REF=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
-      | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1 || true)
-    [ -n "$REF" ] || REF=main
+    # The release page redirect gives the latest tag without the rate-limited API.
+    REF=$(curl -fsSIL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null \
+      | sed -n 's#.*/tag/##p' | head -n 1 || true)
+    case "$REF" in v[0-9]*) ;; *) REF=main ;; esac
   fi
   step "Downloading MECUA $REF"
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$REF" -o "$WORK/mecua.tar.gz" \
