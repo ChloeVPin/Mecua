@@ -27,6 +27,8 @@ First release: one line from nothing to an agent driving your Mac.
 - **`mecua doctor` names what's missing** — server, `cua` API, tool descriptions and
   Kit are checked separately.
 - **Honest smoke test.** Missing descriptions are a warning; real failures say why.
+  It also reads 391 from the runtime's diff-shaped accessibility output, not only
+  from a `Value:` line.
 - **Settings reach every client.** `mecua register` saves paths to
   `~/.config/mecua/env`; stale saved paths are ignored, never fatal.
 - **Latest release without the GitHub API**, via the release page redirect.
