@@ -1,0 +1,84 @@
+#!/bin/sh
+# Mecua: runs the locally installed Codex Computer Use runtime as a stdio MCP server.
+# The runtime's tool descriptions and policies are read at launch from the Codex
+# plugin already installed on this Mac; none of that text ships with Mecua.
+set -eu
+
+CUA_HOME=${CUA_HOME:-"$HOME/.codex/computer-use/cua_node"}
+export CODEX_HOME=${CODEX_HOME:-"$HOME/.codex"}
+export NODE_REPL_NODE_PATH="$CUA_HOME/bin/node"
+export NODE_REPL_NODE_MODULE_DIRS="$CUA_HOME/lib/node_modules"
+export NODE_REPL_TRUSTED_CODE_PATHS="$CODEX_HOME:$NODE_REPL_NODE_MODULE_DIRS"
+export SKY_CUA_SERVICE_PATH=${SKY_CUA_SERVICE_PATH:-"$HOME/.codex/computer-use/Codex Computer Use.app"}
+export CODEX_CLI_PATH=${CODEX_CLI_PATH:-"$HOME/.codex/packages/standalone/current/bin/codex"}
+
+fail() { printf 'cua-mcp: missing dependency: %s\n' "$1" >&2; exit 1; }
+for executable in "$CUA_HOME/bin/node_repl" "$NODE_REPL_NODE_PATH" "$CODEX_CLI_PATH" "$SKY_CUA_SERVICE_PATH/Contents/MacOS/SkyComputerUseService"; do
+  [ -x "$executable" ] || fail "$executable"
+done
+for directory in "$NODE_REPL_NODE_MODULE_DIRS" "$NODE_REPL_NODE_MODULE_DIRS/@oai/cua" "$NODE_REPL_NODE_MODULE_DIRS/@oai/sky" "$NODE_REPL_NODE_MODULE_DIRS/@oai/browser-desktop"; do
+  [ -d "$directory" ] || fail "$directory"
+done
+
+# Structural defaults; the installed plugin's values replace these when present.
+export NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS=${NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS:-1000}
+export NODE_REPL_TRUSTED_SERVICES=${NODE_REPL_TRUSTED_SERVICES:-'{"browser":"@oai/browser-desktop/service","sky":"@oai/sky/service"}'}
+export NODE_REPL_LAZY_TRUSTED_WORKER=${NODE_REPL_LAZY_TRUSTED_WORKER:-0}
+export CUA_REPL_ENABLED_SURFACES=${CUA_REPL_ENABLED_SURFACES:-browser,computer}
+
+# The helper authenticates the launcher's parent; keep the runtime's signed Node as parent.
+if [ "${CUA_MCP_SIGNED_PARENT:-}" != 1 ]; then
+  exec "$NODE_REPL_NODE_PATH" --input-type=module -e '
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// Keys this wrapper owns. The plugin never overrides local paths.
+const OWN = new Set([
+  "CODEX_HOME", "CODEX_CLI_PATH", "SKY_CUA_SERVICE_PATH", "NODE_REPL_NODE_PATH",
+  "NODE_REPL_NODE_MODULE_DIRS", "NODE_REPL_TRUSTED_CODE_PATHS",
+]);
+
+function pluginEnv() {
+  let file = process.env.CUA_PLUGIN_MCP_JSON;
+  if (!file) {
+    const base = join(process.env.CODEX_HOME, "plugins/cache/openai-bundled/unified-computer-use");
+    if (existsSync(base)) {
+      const versions = readdirSync(base)
+        .filter((name) => existsSync(join(base, name, ".mcp.json")))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      if (versions.length) file = join(base, versions.at(-1), ".mcp.json");
+    }
+  }
+  if (!file || !existsSync(file)) return null;
+  try {
+    const servers = JSON.parse(readFileSync(file, "utf8")).mcpServers ?? {};
+    return (servers.cua_repl ?? Object.values(servers)[0])?.env ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const env = { ...process.env, CUA_MCP_SIGNED_PARENT: "1" };
+const fromPlugin = pluginEnv();
+if (fromPlugin) {
+  for (const [key, value] of Object.entries(fromPlugin)) {
+    if (!OWN.has(key) && typeof value === "string") env[key] = value;
+  }
+} else {
+  console.error("cua-mcp: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
+}
+
+const child = spawn(process.argv[1], process.argv.slice(2), { env, stdio: "inherit" });
+const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+for (const signal of signals) process.on(signal, () => child.kill(signal));
+child.on("error", (error) => { console.error("cua-mcp: " + error.message); process.exitCode = 1; });
+child.on("exit", (code, signal) => {
+  for (const name of signals) process.removeAllListeners(name);
+  if (signal) process.kill(process.pid, signal);
+  else process.exitCode = code ?? 1;
+});
+' "$0" "$@"
+fi
+
+exec "$CUA_HOME/bin/node_repl" --require-browser-access "$@"

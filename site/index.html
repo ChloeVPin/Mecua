@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/logo-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/logo-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f6f6" />
+    <meta name="apple-mobile-web-app-title" content="MECUA" />
+    <title>MECUA</title>
+    <meta
+      name="description"
+      content="MECUA makes Codex Computer Use available to any MCP-capable coding agent. Local, permissioned, on your Mac."
+    />
+    <meta property="og:title" content="MECUA" />
+    <meta
+      property="og:description"
+      content="Codex Computer Use, available to any MCP-capable coding agent."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MECUA" />
+    <meta
+      name="twitter:description"
+      content="Codex Computer Use, available to any MCP-capable coding agent."
+    />
+    <link rel="preload" href="/hero-poster.webp" as="image" type="image/webp" />
+    <link rel="preload" href="/fonts/AlloVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+          document.documentElement.classList.add('js-motion')
+          setTimeout(function () {
+            if (!document.documentElement.classList.contains('is-loaded')) {
+              document.documentElement.classList.remove('js-motion')
+            }
+          }, 2500)
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

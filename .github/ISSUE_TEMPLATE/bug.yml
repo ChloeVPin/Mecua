@@ -1,0 +1,25 @@
+name: Bug
+description: Something isn't working
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Code, opencode, ...
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+  - type: textarea
+    id: smoke
+    attributes:
+      label: smoke-test.sh output
+      description: Remove usernames, paths and anything private.
+      render: text

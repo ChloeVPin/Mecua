@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mecua": {
+      "command": "/bin/sh",
+      "args": [
+        "-c",
+        "exec \"$HOME/agents-shared/codex-computer-use/bin/cua-mcp\""
+      ]
+    }
+  }
+}
