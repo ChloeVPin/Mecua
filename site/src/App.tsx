@@ -152,7 +152,14 @@ export default function App() {
             </a>
           </p>
           <p className="footer-copyright">
-            © 2026 MECUA · MIT License
+            © 2026 MECUA · MIT License ·{' '}
+            <a
+              href="https://github.com/ChloeVPin/Mecua/blob/main/CHANGELOG.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {`v${__MECUA_VERSION__}`}
+            </a>
           </p>
           <p className="footer-disclaimer">
             Unofficial, personal-use packaging of Codex Computer Use for local

@@ -28,76 +28,72 @@ over stdio to any MCP client.
 - **Reads, doesn't guess.** Accessibility state first, pixels when needed.
 - **Asks first.** Purchases, sending, deletion, account changes, credentials and CAPTCHAs need your approval.
 
-## Requirements
-
-- macOS on Apple Silicon
-- The Codex desktop app with Computer Use enabled, and the Codex CLI
-- Python 3, for the smoke test
-- An MCP client that supports **form elicitation** for approvals
-
 ## Install
 
 ```bash
-git clone https://github.com/ChloeVPin/Mecua.git
-mkdir -p ~/agents-shared
-cp -R Mecua/server ~/agents-shared/codex-computer-use
+curl -fsSL https://mecua.vercel.app/install | sh
 ```
 
-The wrapper looks for the Codex runtime at `~/.codex/computer-use`. If yours lives
-inside the Codex app instead, point it there:
+That's it. The installer puts MECUA in `~/.mecua`, finds Codex on its own,
+registers MECUA with **Claude Code** and **opencode** if you have them, installs
+the skill, and opens the two permission panes. Run it again any time to update.
 
-```bash
-export CUA_HOME="/Applications/ChatGPT.app/Contents/Resources/cua_node"
-```
-
-Check the transport:
-
-```bash
-~/agents-shared/codex-computer-use/smoke-test.sh --handshake
-```
-
-## Connect a client
-
-**Claude Code**
-
-```bash
-claude mcp add --transport stdio --scope user mecua -- "$HOME/agents-shared/codex-computer-use/bin/cua-mcp"
-```
-
-**opencode**
-
-```bash
-opencode mcp add mecua -- "$HOME/agents-shared/codex-computer-use/bin/cua-mcp"
-```
-
-**Any stdio client** — merge [`server/mcp/generic.mcp.json`](server/mcp/generic.mcp.json).
-
-Then load [`server/SKILL.md`](server/SKILL.md) as agent instructions. For Claude Code:
-
-```bash
-mkdir -p ~/.claude/skills/mecua
-cp ~/agents-shared/codex-computer-use/SKILL.md ~/.claude/skills/mecua/SKILL.md
-```
+**Needs:** macOS on Apple Silicon, and the Codex app with Computer Use turned on.
+The Codex CLI is optional: with it, agent code runs in Codex's sandbox.
 
 ## Permissions
 
-In **System Settings → Privacy & Security**, enable **Accessibility** and
-**Screen Recording** for **Codex Computer Use**. macOS asks once.
+In **System Settings → Privacy & Security**, turn on **Codex Computer Use** under
+**Accessibility** and **Screen Recording**. `mecua permissions` opens both panes.
 
-## Verify
+## The `mecua` command
+
+| | |
+| --- | --- |
+| `mecua doctor` | Checks everything and tells you how to fix what's wrong |
+| `mecua update` | Updates to the latest release |
+| `mecua register` | Registers MECUA with your MCP clients again |
+| `mecua permissions` | Opens the two Privacy & Security panes |
+| `mecua uninstall` | Removes MECUA. Codex is never touched |
+| `mecua version` | Shows the MECUA, Kit and Codex runtime versions |
+
+## MECUA Kit
+
+MECUA loads its own JavaScript layer, the Kit, into the runtime right after
+Codex's. It only adds; it never changes Codex's files or API, and it never skips
+an approval. It's how MECUA ships improvements on its own schedule. Agents can
+read `globalThis.mecua.info()`.
+
+<details>
+<summary><b>Manual setup</b></summary>
+
+<br />
+
+Copy `server/` anywhere, then register its launcher with your client:
 
 ```bash
-~/agents-shared/codex-computer-use/smoke-test.sh
+claude mcp add --transport stdio --scope user mecua -- "/path/to/server/bin/cua-mcp"
+opencode mcp add --global mecua -- "/path/to/server/bin/cua-mcp"
 ```
 
-Opens Calculator, enters 17 × 23, reads `391` from the accessibility tree, takes a
-screenshot, quits, and resets. Every stage prints `PASS` or `FAIL`.
+Any stdio client: merge [`server/mcp/generic.mcp.json`](server/mcp/generic.mcp.json).
+Load [`server/SKILL.md`](server/SKILL.md) as agent instructions. Clients must support
+MCP form elicitation to approve actions.
+
+The launcher finds Codex automatically. To point it somewhere specific, set
+`CUA_HOME`, `SKY_CUA_SERVICE_PATH` or `CODEX_CLI_PATH`.
+
+Full test: `server/smoke-test.sh` opens Calculator, enters 17 × 23, reads `391`,
+takes a screenshot, quits, and resets.
+
+</details>
 
 ## Repository
 
 | Path | |
 | --- | --- |
-| [`server/`](server) | The MCP wrapper, skill, smoke test and client configs |
+| [`server/`](server) | What gets installed: launcher, `mecua` command, Kit, skill, smoke test |
+| [`install.sh`](install.sh) | The installer served at mecua.vercel.app/install |
 | [`site/`](site) | The landing page — React, Vite, WebGL glass |
 
 ## Safety
@@ -106,6 +102,8 @@ Mecua's skill tells agents to confirm before anything irreversible, stop at
 permission dialogs, and never exfiltrate screen content. These are instructions,
 not a sandbox: the macOS permission prompts are the hard boundary. One agent should
 own the desktop at a time. See [SECURITY.md](SECURITY.md).
+
+Read [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## Notice
 

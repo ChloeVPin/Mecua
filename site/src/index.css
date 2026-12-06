@@ -763,6 +763,15 @@
       color: var(--ink-copyright);
     }
 
+    .footer-copyright a {
+      color: inherit;
+      transition: color 150ms ease;
+    }
+
+    .footer-copyright a:hover {
+      color: var(--ink-primary);
+    }
+
     .footer-disclaimer {
       margin: 34px 0 0;
       font-size: 11px;

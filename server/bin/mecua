@@ -1,0 +1,184 @@
+#!/bin/sh
+# mecua: check, register, update and remove MECUA.
+set -eu
+
+# Follow symlinks (e.g. ~/.local/bin/mecua) to the real install folder.
+SELF=$0
+while [ -L "$SELF" ]; do
+  target=$(readlink "$SELF")
+  case "$target" in /*) SELF=$target ;; *) SELF=$(dirname -- "$SELF")/$target ;; esac
+done
+MECUA_ROOT=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd -P)
+. "$MECUA_ROOT/lib/discover.sh"
+
+VERSION=$(cat "$MECUA_ROOT/VERSION" 2>/dev/null || echo unknown)
+SERVER="$MECUA_ROOT/bin/cua-mcp"
+INSTALL_URL=${MECUA_INSTALL_URL:-https://mecua.vercel.app/install}
+
+if [ -t 1 ]; then B=$(printf '\033[1m'); D=$(printf '\033[2m'); G=$(printf '\033[32m'); Y=$(printf '\033[33m'); R=$(printf '\033[31m'); N=$(printf '\033[0m'); else B= D= G= Y= R= N=; fi
+ok() { printf '  %s✓%s %s\n' "$G" "$N" "$1"; }
+warn() { printf '  %s!%s %s\n' "$Y" "$N" "$1"; [ -z "${2:-}" ] || printf '    %s%s%s\n' "$D" "$2" "$N"; }
+bad() { printf '  %s✗%s %s\n' "$R" "$N" "$1"; [ -z "${2:-}" ] || printf '    %s%s%s\n' "$D" "$2" "$N"; FAILED=1; }
+
+cua_version() {
+  [ -f "$CUA_HOME/lib/node_modules/@oai/cua/package.json" ] || return 1
+  sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$CUA_HOME/lib/node_modules/@oai/cua/package.json" | head -n 1
+}
+
+kit_version() {
+  sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$MECUA_ROOT/kit/node_modules/@mecua/kit/package.json" 2>/dev/null | head -n 1
+}
+
+plugin_file() {
+  ls -d "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/openai-bundled/unified-computer-use/*/.mcp.json 2>/dev/null | tail -n 1
+}
+
+cmd_version() {
+  printf 'mecua %s\n' "$VERSION"
+  printf 'kit   %s\n' "$(kit_version || echo none)"
+  if mecua_find_runtime; then printf 'codex runtime %s\n' "$(cua_version || echo unknown)"; else printf 'codex runtime not found\n'; fi
+}
+
+cmd_doctor() {
+  FAILED=0
+  CI_MODE=0
+  [ "${1:-}" = "--ci" ] && CI_MODE=1
+  printf '%sMECUA doctor%s %s(mecua %s)%s\n\n' "$B" "$N" "$D" "$VERSION" "$N"
+
+  if [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ]; then ok "macOS on Apple Silicon"
+  else bad "MECUA needs macOS on Apple Silicon" "This Mac reports $(uname -s) $(uname -m)."; fi
+
+  if mecua_find_runtime; then
+    version=$(cua_version || echo unknown)
+    ok "Codex Computer Use runtime $version"
+    if grep -q "\"$version\"" "$MECUA_ROOT/compat.json" 2>/dev/null; then ok "Runtime version verified with MECUA"
+    else warn "Runtime $version hasn't been verified with MECUA yet" "It will probably work. If something breaks, run \`mecua update\`."; fi
+  else
+    bad "Codex Computer Use runtime not found" "Install the Codex app, open it once, and enable Computer Use."
+  fi
+
+  if mecua_find_helper; then
+    if codesign --verify "$SKY_CUA_SERVICE_PATH" >/dev/null 2>&1; then ok "Computer Use helper is installed and signed"
+    else bad "Computer Use helper failed its signature check" "Reinstall the Codex app."; fi
+  else
+    bad "Computer Use helper not found" "Open the Codex app and enable Computer Use once."
+  fi
+
+  if [ -n "$(plugin_file)" ]; then ok "Codex tool descriptions found"
+  else warn "Codex tool descriptions not found" "Agents get less guidance. Enable Computer Use in the Codex app."; fi
+
+  if mecua_find_cli; then ok "Codex CLI found, sandboxed execution on"
+  else warn "Codex CLI not found, running without Codex's sandbox" "Optional. Install the Codex CLI to run agent code sandboxed."; fi
+
+  if [ -n "$(kit_version)" ]; then ok "MECUA Kit $(kit_version)"; else bad "MECUA Kit missing" "Run \`mecua update\`."; fi
+
+  if [ "$FAILED" = 0 ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      if "$MECUA_ROOT/smoke-test.sh" --handshake >/dev/null 2>&1; then ok "Server starts and answers"
+      else bad "Server didn't start" "Run $MECUA_ROOT/smoke-test.sh --handshake to see why."; fi
+    else
+      warn "Skipped the server check" "It needs python3. Install the Xcode Command Line Tools: xcode-select --install"
+    fi
+  fi
+
+  if [ "$CI_MODE" = 0 ]; then
+    clients=0
+    if command -v claude >/dev/null 2>&1; then
+      clients=1
+      if claude mcp get mecua 2>/dev/null | grep -q "$SERVER"; then ok "Registered with Claude Code"
+      else warn "Not registered with Claude Code" "Run \`mecua register\`."; fi
+      if [ -f "$HOME/.claude/skills/mecua/SKILL.md" ]; then ok "Skill installed for Claude Code"
+      else warn "Skill not installed for Claude Code" "Run \`mecua register\`."; fi
+    fi
+    if command -v opencode >/dev/null 2>&1; then
+      clients=1
+      if opencode mcp list 2>/dev/null | grep -q "mecua"; then ok "Registered with opencode"
+      else warn "Not registered with opencode" "Run \`mecua register\`."; fi
+    fi
+    [ "$clients" = 1 ] || warn "No supported client found" "Install Claude Code or opencode, then run \`mecua register\`."
+    warn "Permissions can't be read from a script" "Accessibility and Screen Recording must be on for Codex Computer Use. Run \`mecua permissions\` to open them."
+  fi
+
+  printf '\n'
+  if [ "$FAILED" = 0 ]; then printf '%sReady.%s\n' "$G" "$N"; else printf '%sFix the items marked ✗, then run mecua doctor again.%s\n' "$R" "$N"; fi
+  return "$FAILED"
+}
+
+cmd_register() {
+  any=0
+  if command -v claude >/dev/null 2>&1; then
+    any=1
+    claude mcp remove mecua -s user >/dev/null 2>&1 || true
+    if claude mcp add --transport stdio --scope user mecua -- "$SERVER" >/dev/null 2>&1; then ok "Registered with Claude Code"
+    else warn "Couldn't register with Claude Code" "Run: claude mcp add --transport stdio --scope user mecua -- \"$SERVER\""; fi
+    mkdir -p "$HOME/.claude/skills/mecua"
+    cp "$MECUA_ROOT/SKILL.md" "$HOME/.claude/skills/mecua/SKILL.md"
+    ok "Installed the skill for Claude Code"
+  fi
+  if command -v opencode >/dev/null 2>&1; then
+    any=1
+    if opencode mcp list 2>/dev/null | grep -q "mecua"; then ok "Already registered with opencode"
+    elif (cd "$HOME" && opencode mcp add --global mecua -- "$SERVER" >/dev/null 2>&1); then ok "Registered with opencode"
+    else warn "Couldn't register with opencode" "Run: opencode mcp add --global mecua -- \"$SERVER\""; fi
+  fi
+  [ "$any" = 1 ] || warn "No supported client found" "Add this command to your MCP client: $SERVER"
+}
+
+cmd_permissions() {
+  printf 'Turn on %sCodex Computer Use%s in both panes.\n' "$B" "$N"
+  open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+  sleep 1
+  open "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+}
+
+cmd_update() {
+  command -v curl >/dev/null 2>&1 || { printf 'mecua update needs curl.\n' >&2; exit 1; }
+  curl -fsSL "$INSTALL_URL" | MECUA_UPDATE=1 sh
+}
+
+cmd_uninstall() {
+  case "$MECUA_ROOT" in */.mecua) ;; *) printf 'Refusing to remove %s: not a MECUA install folder.\n' "$MECUA_ROOT" >&2; exit 1 ;; esac
+  [ -f "$MECUA_ROOT/VERSION" ] || { printf 'Refusing to remove %s: no VERSION file.\n' "$MECUA_ROOT" >&2; exit 1; }
+  if [ "${1:-}" != "--yes" ]; then
+    printf 'Remove MECUA from %s and unregister it from your clients? Codex is not touched. [y/N] ' "$MECUA_ROOT"
+    read -r answer </dev/tty || answer=n
+    case "$answer" in y|Y|yes|YES) ;; *) printf 'Cancelled.\n'; exit 0 ;; esac
+  fi
+  if command -v claude >/dev/null 2>&1; then claude mcp remove mecua -s user >/dev/null 2>&1 || true; ok "Unregistered from Claude Code"; fi
+  rm -rf "$HOME/.claude/skills/mecua"
+  if command -v opencode >/dev/null 2>&1 && opencode mcp list 2>/dev/null | grep -q mecua; then
+    warn "opencode has no remove command" "Delete the \"mecua\" entry from your opencode config."
+  fi
+  link="$HOME/.local/bin/mecua"
+  if [ -L "$link" ]; then rm -f "$link"; fi
+  rm -rf "$MECUA_ROOT"
+  ok "Removed $MECUA_ROOT"
+}
+
+cmd_help() {
+  cat <<EOF
+mecua $VERSION: Codex Computer Use for any MCP agent
+
+Usage: mecua <command>
+
+  doctor        Check everything and say how to fix what's wrong
+  register      Register MECUA with Claude Code and opencode
+  permissions   Open the two Privacy & Security panes
+  update        Update to the latest release
+  uninstall     Remove MECUA (Codex is not touched)
+  version       Show versions
+  serve         Run the MCP server (what clients call)
+EOF
+}
+
+case "${1:-help}" in
+  doctor) shift; cmd_doctor "$@" ;;
+  register) cmd_register ;;
+  permissions) cmd_permissions ;;
+  update) cmd_update ;;
+  uninstall) shift; cmd_uninstall "$@" ;;
+  version|--version|-v) cmd_version ;;
+  serve) shift; exec "$SERVER" "$@" ;;
+  help|--help|-h) cmd_help ;;
+  *) printf 'Unknown command: %s\n\n' "$1" >&2; cmd_help >&2; exit 1 ;;
+esac

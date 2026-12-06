@@ -1,56 +1,55 @@
-# Mecua server
+# MECUA server
 
-A POSIX wrapper that launches the locally installed Codex Computer Use runtime as a
-stdio MCP server.
+This folder is what the installer puts in `~/.mecua`.
 
-| File | |
+| Path | |
 | --- | --- |
-| `bin/cua-mcp` | The server. Checks dependencies, then starts `node_repl` under the runtime's signed Node |
-| `SKILL.md` | Agent instructions: first-call rule, API, confirmations, sharing the desktop |
-| `smoke-test.sh` | `--handshake` checks the transport; no flag runs the full Calculator test |
-| `mcp/*.mcp.json` | Ready-to-merge client entries |
+| `bin/cua-mcp` | The MCP server your client runs. Finds Codex, loads the Kit, starts the runtime |
+| `bin/mecua` | `doctor`, `update`, `register`, `permissions`, `uninstall`, `version` |
+| `lib/discover.sh` | Finds the Codex runtime, helper and CLI |
+| `kit/` | MECUA Kit, loaded into the runtime after Codex's `cua` |
+| `SKILL.md` | Agent instructions |
+| `smoke-test.sh` | `--handshake` checks the server; no flag runs the full Calculator test |
+| `compat.json` | Codex runtime versions MECUA has been verified with |
+| `VERSION` | The MECUA version everything reads |
+| `mcp/*.mcp.json` | Client entries for manual setup |
 
-## Tools
+## Finding Codex
 
-`js`, `js_reset`, `js_add_node_module_dir`, `turn_ended`.
+The launcher uses the first match:
 
-## Overrides
+| Piece | Override | Then searches |
+| --- | --- | --- |
+| Runtime | `CUA_HOME` | `~/.codex/computer-use/cua_node`, then inside the Codex app |
+| Helper | `SKY_CUA_SERVICE_PATH` | `~/.codex/computer-use/Codex Computer Use.app` |
+| CLI (optional) | `CODEX_CLI_PATH` | the standalone install, `codex` on your PATH, then inside the app |
 
-| Variable | Default |
-| --- | --- |
-| `CUA_HOME` | `~/.codex/computer-use/cua_node` |
-| `CODEX_HOME` | `~/.codex` |
-| `SKY_CUA_SERVICE_PATH` | `~/.codex/computer-use/Codex Computer Use.app` |
-| `CODEX_CLI_PATH` | `~/.codex/packages/standalone/current/bin/codex` |
-
-A missing dependency exits with one line naming the path.
+With the CLI, agent code runs in Codex's sandbox. Without it, the runtime starts its
+JavaScript kernel directly, using the runtime's own `--disable-sandbox` mode.
 
 ## How it launches
 
 ```
-MCP client → bin/cua-mcp → signed Node supervisor → node_repl → Codex Computer Use
+MCP client → bin/cua-mcp → runtime's signed Node → node_repl → Codex Computer Use
 ```
 
-The helper authenticates the launcher's parent process, so the wrapper keeps the
-runtime's own signed Node as the parent. Do not replace the configured command with
-a direct `node_repl` launch. No vendor binary is patched or re-signed.
+The helper only accepts a launcher whose parent is the runtime's own signed Node,
+so the launcher always starts `node_repl` through it. No vendor binary is patched or
+re-signed. Tool descriptions and policies are read at launch from the Codex plugin
+under `$CODEX_HOME/plugins`; MECUA ships none of that text.
 
-The runtime's tool descriptions and policies are read at launch from the Codex
-Computer Use plugin installed under `$CODEX_HOME/plugins`. Mecua ships none of that
-text. Point `CUA_PLUGIN_MCP_JSON` at a plugin `.mcp.json` to use a specific one.
+## MECUA Kit
 
-## First call
+The runtime builds the `cua` API from one startup line. The launcher appends a
+second one that imports `@mecua/kit` from `kit/node_modules`. The Kit only adds to
+the runtime, never patches `cua`, and never bypasses approvals. If it fails to
+load, the server still starts.
 
-The first `js` call, and the first after a reset, must be exactly one entry point:
+## Tools
 
-```js
-let app = await cua.getApp("com.apple.calculator")
-```
+`js`, `js_reset`, `js_add_node_module_dir`, `turn_ended`, from the Codex runtime.
 
-Other entry points: `cua.getState()`, `cua.getTab(...)`, `cua.createBrowserTab(...)`.
-Read the returned state before acting, and re-read it after every action.
-
-## Clients
-
-Clients must support MCP form elicitation to approve app actions. The smoke test
-approves only its own Calculator actions; real agents must ask the user.
+The first `js` call, and the first after a reset, must be exactly one entry point,
+such as `let app = await cua.getApp("com.apple.calculator")`. Read the returned
+state before acting, and re-read it after every action. Clients must support MCP
+form elicitation to approve actions.

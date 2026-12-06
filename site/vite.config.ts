@@ -1,6 +1,11 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
+
+const repo = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
+const VERSION = readFileSync(repo('server/VERSION'), 'utf8').trim()
 
 /** Absolute origin for canonical, Open Graph and sitemap URLs. */
 function siteUrl() {
@@ -30,6 +35,8 @@ function seo(): Plugin {
         fileName: 'sitemap.xml',
         source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${url}/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
       })
+      // The one-line installer, served from the repo's install.sh.
+      this.emitFile({ type: 'asset', fileName: 'install', source: readFileSync(repo('install.sh'), 'utf8') })
     },
   }
 }
@@ -37,4 +44,5 @@ function seo(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), seo()],
+  define: { __MECUA_VERSION__: JSON.stringify(VERSION) },
 })

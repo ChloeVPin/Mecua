@@ -1,9 +1,9 @@
 ---
-name: codex-computer-use
-description: Control macOS app interfaces through a locally installed CUA stdio MCP server when a purpose-built API, CLI, or connector cannot complete the task.
+name: mecua
+description: Control macOS apps through MECUA, a local MCP server for Codex Computer Use. Use it when a purpose-built API, CLI, or connector cannot complete the task.
 ---
 
-Use the `js` and `js_reset` tools of the `codex-computer-use` MCP server. Prefer purpose-built APIs, CLIs, connectors, and app skills when they can complete the task. This runtime is machine-local and unofficially repackaged for personal use. Read README.md for installation, the signed launch chain, and MCP form-elicitation requirements.
+Use the `js` and `js_reset` tools of the `mecua` MCP server. Prefer purpose-built APIs, CLIs, connectors, and app skills when they can complete the task. MECUA runs the Codex Computer Use runtime already on this Mac. If the server doesn't start or misbehaves, ask the user to run `mecua doctor`. `globalThis.mecua.info()` reports the MECUA Kit version.
 
 ## Before starting
 
