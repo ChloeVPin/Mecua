@@ -10,8 +10,21 @@ while [ -L "$SELF" ]; do
 done
 MECUA_ROOT=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd -P)
 . "$MECUA_ROOT/lib/discover.sh"
+mecua_load_config
 
 VERSION=$(cat "$MECUA_ROOT/VERSION" 2>/dev/null || echo unknown)
+
+# Clients are often installed outside a headless shell's PATH.
+find_bin() {
+  found=$(command -v "$1" 2>/dev/null || true)
+  if [ -n "$found" ]; then printf '%s\n' "$found"; return 0; fi
+  for candidate in "$HOME/.local/bin/$1" "$HOME/.opencode/bin/$1" "$HOME/bin/$1" "/opt/homebrew/bin/$1" "/usr/local/bin/$1"; do
+    if [ -x "$candidate" ]; then printf '%s\n' "$candidate"; return 0; fi
+  done
+  return 1
+}
+CLAUDE_BIN=$(find_bin claude || true)
+OPENCODE_BIN=$(find_bin opencode || true)
 SERVER="$MECUA_ROOT/bin/cua-mcp"
 INSTALL_URL=${MECUA_INSTALL_URL:-https://mecua.vercel.app/install}
 
@@ -70,12 +83,21 @@ cmd_doctor() {
   if mecua_find_cli; then ok "Codex CLI found, sandboxed execution on"
   else warn "Codex CLI not found, running without Codex's sandbox" "Optional. Install the Codex CLI to run agent code sandboxed."; fi
 
-  if [ -n "$(kit_version)" ]; then ok "MECUA Kit $(kit_version)"; else bad "MECUA Kit missing" "Run \`mecua update\`."; fi
+  if [ -n "$(kit_version)" ]; then ok "MECUA Kit $(kit_version) installed"; else bad "MECUA Kit missing" "Run \`mecua update\`."; fi
 
   if [ "$FAILED" = 0 ]; then
     if command -v python3 >/dev/null 2>&1; then
-      if "$MECUA_ROOT/smoke-test.sh" --handshake >/dev/null 2>&1; then ok "Server starts and answers"
-      else bad "Server didn't start" "Run $MECUA_ROOT/smoke-test.sh --handshake to see why."; fi
+      probe=$(python3 -I "$MECUA_ROOT/lib/probe.py" "$SERVER" 2>/dev/null || true)
+      field() { printf '%s' "$probe" | python3 -I -c "import json,sys; d=json.load(sys.stdin); v=d.get('$1'); print('' if v is None else (str(v).lower() if isinstance(v,bool) else v))" 2>/dev/null; }
+      if [ "$(field started)" = true ]; then
+        ok "Server starts and answers"
+        if [ "$(field cua)" = true ]; then ok "Computer use API ready"
+        else bad "Computer use API didn't start" "$(field error | sed 's/^$/The runtime started but cua is missing. Run mecua update./')"; fi
+        if [ -n "$(field kit)" ]; then ok "MECUA Kit $(field kit) loaded in the runtime"
+        else warn "MECUA Kit didn't load in the runtime" "The server still works. Run \`mecua update\`."; fi
+      else
+        bad "Server didn't start" "$(field error | sed 's/^$/Run ~\/.mecua\/smoke-test.sh --handshake to see why./')"
+      fi
     else
       warn "Skipped the server check" "It needs python3. Install the Xcode Command Line Tools: xcode-select --install"
     fi
@@ -83,16 +105,16 @@ cmd_doctor() {
 
   if [ "$CI_MODE" = 0 ]; then
     clients=0
-    if command -v claude >/dev/null 2>&1; then
+    if [ -n "$CLAUDE_BIN" ]; then
       clients=1
-      if claude mcp get mecua 2>/dev/null | grep -q "$SERVER"; then ok "Registered with Claude Code"
+      if "$CLAUDE_BIN" mcp get mecua 2>/dev/null | grep -q "$SERVER"; then ok "Registered with Claude Code"
       else warn "Not registered with Claude Code" "Run \`mecua register\`."; fi
       if [ -f "$HOME/.claude/skills/mecua/SKILL.md" ]; then ok "Skill installed for Claude Code"
       else warn "Skill not installed for Claude Code" "Run \`mecua register\`."; fi
     fi
-    if command -v opencode >/dev/null 2>&1; then
+    if [ -n "$OPENCODE_BIN" ]; then
       clients=1
-      if opencode mcp list 2>/dev/null | grep -q "mecua"; then ok "Registered with opencode"
+      if "$OPENCODE_BIN" mcp list 2>/dev/null | grep -q "mecua"; then ok "Registered with opencode"
       else warn "Not registered with opencode" "Run \`mecua register\`."; fi
     fi
     [ "$clients" = 1 ] || warn "No supported client found" "Install Claude Code or opencode, then run \`mecua register\`."
@@ -106,19 +128,23 @@ cmd_doctor() {
 
 cmd_register() {
   any=0
-  if command -v claude >/dev/null 2>&1; then
+  mecua_find_runtime >/dev/null 2>&1 || true
+  mecua_find_helper >/dev/null 2>&1 || true
+  mecua_find_cli >/dev/null 2>&1 || true
+  mecua_save_config || true
+  if [ -n "$CLAUDE_BIN" ]; then
     any=1
-    claude mcp remove mecua -s user >/dev/null 2>&1 || true
-    if claude mcp add --transport stdio --scope user mecua -- "$SERVER" >/dev/null 2>&1; then ok "Registered with Claude Code"
+    "$CLAUDE_BIN" mcp remove mecua -s user >/dev/null 2>&1 || true
+    if "$CLAUDE_BIN" mcp add --transport stdio --scope user mecua -- "$SERVER" >/dev/null 2>&1; then ok "Registered with Claude Code"
     else warn "Couldn't register with Claude Code" "Run: claude mcp add --transport stdio --scope user mecua -- \"$SERVER\""; fi
     mkdir -p "$HOME/.claude/skills/mecua"
     cp "$MECUA_ROOT/SKILL.md" "$HOME/.claude/skills/mecua/SKILL.md"
     ok "Installed the skill for Claude Code"
   fi
-  if command -v opencode >/dev/null 2>&1; then
+  if [ -n "$OPENCODE_BIN" ]; then
     any=1
-    if opencode mcp list 2>/dev/null | grep -q "mecua"; then ok "Already registered with opencode"
-    elif (cd "$HOME" && opencode mcp add --global mecua -- "$SERVER" >/dev/null 2>&1); then ok "Registered with opencode"
+    if "$OPENCODE_BIN" mcp list 2>/dev/null | grep -q "mecua"; then ok "Already registered with opencode"
+    elif (cd "$HOME" && "$OPENCODE_BIN" mcp add --global mecua -- "$SERVER" >/dev/null 2>&1); then ok "Registered with opencode"
     else warn "Couldn't register with opencode" "Run: opencode mcp add --global mecua -- \"$SERVER\""; fi
   fi
   [ "$any" = 1 ] || warn "No supported client found" "Add this command to your MCP client: $SERVER"
@@ -144,13 +170,14 @@ cmd_uninstall() {
     read -r answer </dev/tty || answer=n
     case "$answer" in y|Y|yes|YES) ;; *) printf 'Cancelled.\n'; exit 0 ;; esac
   fi
-  if command -v claude >/dev/null 2>&1; then claude mcp remove mecua -s user >/dev/null 2>&1 || true; ok "Unregistered from Claude Code"; fi
+  if [ -n "$CLAUDE_BIN" ]; then "$CLAUDE_BIN" mcp remove mecua -s user >/dev/null 2>&1 || true; ok "Unregistered from Claude Code"; fi
   rm -rf "$HOME/.claude/skills/mecua"
-  if command -v opencode >/dev/null 2>&1 && opencode mcp list 2>/dev/null | grep -q mecua; then
+  if [ -n "$OPENCODE_BIN" ] && "$OPENCODE_BIN" mcp list 2>/dev/null | grep -q mecua; then
     warn "opencode has no remove command" "Delete the \"mecua\" entry from your opencode config."
   fi
   link="$HOME/.local/bin/mecua"
   if [ -L "$link" ]; then rm -f "$link"; fi
+  rm -f "$MECUA_CONFIG"
   rm -rf "$MECUA_ROOT"
   ok "Removed $MECUA_ROOT"
 }

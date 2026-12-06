@@ -81,7 +81,8 @@ Load [`server/SKILL.md`](server/SKILL.md) as agent instructions. Clients must su
 MCP form elicitation to approve actions.
 
 The launcher finds Codex automatically. To point it somewhere specific, set
-`CUA_HOME`, `SKY_CUA_SERVICE_PATH` or `CODEX_CLI_PATH`.
+`CUA_HOME`, `SKY_CUA_SERVICE_PATH` or `CODEX_CLI_PATH`. `mecua register` saves those
+in `~/.config/mecua/env` so every client, including opencode, gets them.
 
 Full test: `server/smoke-test.sh` opens Calculator, enters 17 × 23, reads `391`,
 takes a screenshot, quits, and resets.
