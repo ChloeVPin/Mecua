@@ -3,7 +3,7 @@ set -eu
 BUNDLE_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export BUNDLE_ROOT
 exec python3 - "$@" <<'PY'
-import subprocess,json,sys,os,selectors,time,re,signal
+import subprocess,json,sys,os,selectors,time,re,signal,unicodedata
 mode=sys.argv[1] if len(sys.argv)>1 else '--smoke'
 p=subprocess.Popen([os.environ['BUNDLE_ROOT']+'/bin/cua-mcp'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
 sel=selectors.DefaultSelector()
@@ -70,7 +70,11 @@ try:
  result=js('await app.pressKey("1"); await app.pressKey("7"); await app.pressKey("asterisk"); await app.pressKey("2"); await app.pressKey("3"); await app.pressKey("Return"); await app.getAXState();')
  output=texts(result)
  print(output,flush=True)
- assert re.search(r'(?:Value:|value:)\s*391\b',output),'391 absent from screen accessibility state'
+ # The runtime may answer with a diff line ("~ 4 text \u2066391\u2069") instead of
+ # "Value: 391". Strip invisible direction marks and accept either shape.
+ clean=''.join(ch for ch in output if unicodedata.category(ch)!='Cf')
+ assert re.search(r'(?m)^.*\b(?:text|Value:|value:)\b.*\b391\b',clean),'391 absent from screen accessibility state'
+
  print('PASS Calculator screen reads 391',flush=True)
  stage='Calculator screenshot'
  result=js('await app.getScreenshot();')
