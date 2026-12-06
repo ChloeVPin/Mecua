@@ -735,6 +735,26 @@
       justify-content: flex-end;
     }
 
+    .footer-credit {
+      margin: 0 0 10px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .footer-credit a {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-decoration-color: rgba(8, 9, 7, 0.22);
+      text-underline-offset: 3px;
+      transition: text-decoration-color 150ms ease;
+    }
+
+    .footer-credit a:hover {
+      text-decoration-color: currentColor;
+    }
+
     .footer-copyright {
       margin: 0;
       font-size: 11px;
