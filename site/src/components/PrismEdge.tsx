@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { drawDom } from './liquid-glass/dom-snapshot'
 
+const MOBILE = '(hover: none) and (pointer: coarse), (max-width: 760px)'
+
 const VERT = `#version 300 es
 in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }
@@ -131,6 +133,9 @@ export function PrismEdge() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    // Phones get solid safe-area edges instead (see .safe-edge); Safari's own
+    // bars sit over the viewport edges there.
+    if (window.matchMedia(MOBILE).matches) return
     const gl = canvas.getContext('webgl2', {
       alpha: true,
       premultipliedAlpha: false,
@@ -370,9 +375,16 @@ export function PrismEdge() {
       draw()
     }
 
+    // A request never pulls a pending capture earlier: a short wait (fonts,
+    // layout) must not cut in ahead of the entrance animations settling.
+    let captureAt = 0
     const scheduleCapture = (delay = 250) => {
+      const at = performance.now() + delay
+      if (captureTimer && at <= captureAt) return
       window.clearTimeout(captureTimer)
+      captureAt = at
       captureTimer = window.setTimeout(() => {
+        captureTimer = 0
         if (!disposed) capture()
       }, delay)
     }
@@ -426,6 +438,14 @@ export function PrismEdge() {
     layout.observe(document.body)
     scheduleCapture(1400)
 
+    // Retake when a hero entrance transition finishes, and once more when all is calm.
+    const onTransitionEnd = (event: TransitionEvent) => {
+      const target = event.target as Element | null
+      if (target?.closest?.('.hero, .icon-band')) scheduleCapture(120)
+    }
+    document.addEventListener('transitionend', onTransitionEnd)
+    const settled = window.setTimeout(() => scheduleCapture(0), 2600)
+
     // Keep the rim live while the video plays under it.
     const onPlay = () => draw()
     const attachVideo = () => {
@@ -443,6 +463,8 @@ export function PrismEdge() {
       cancelAnimationFrame(raf)
       cancelAnimationFrame(loop)
       window.clearTimeout(captureTimer)
+      window.clearTimeout(settled)
+      document.removeEventListener('transitionend', onTransitionEnd)
       classes.disconnect()
       layout.disconnect()
       window.removeEventListener('scroll', onScroll)
@@ -461,11 +483,15 @@ export function PrismEdge() {
   }, [])
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="prism-edge-canvas"
-      data-prism-edge=""
-      aria-hidden="true"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className="prism-edge-canvas"
+        data-prism-edge=""
+        aria-hidden="true"
+      />
+      <div className="safe-edge safe-edge--top" aria-hidden="true" />
+      <div className="safe-edge safe-edge--bottom" aria-hidden="true" />
+    </>
   )
 }
