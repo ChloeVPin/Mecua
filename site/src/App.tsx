@@ -130,10 +130,27 @@ export default function App() {
             <a href="#setup">Setup</a>
             <a href="#how-section">How it works</a>
             <a href="#safety-section">Safety</a>
+            <a
+              href="https://github.com/ChloeVPin/Mecua"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub <span aria-hidden="true">↗</span>
+            </a>
           </nav>
         </div>
 
         <div className="footer-legal-col">
+          <p className="footer-credit">
+            Made by{' '}
+            <a
+              href="https://x.com/chloevalesquez"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Chloe V
+            </a>
+          </p>
           <p className="footer-copyright">
             © 2026 MECUA · MIT License
           </p>
