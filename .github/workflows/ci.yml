@@ -10,18 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  site:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: site
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run build
-
   server:
     runs-on: ubuntu-latest
     steps:
@@ -40,7 +28,6 @@ jobs:
         run: |
           v=$(cat server/VERSION)
           grep -q "\"version\": \"$v\"" server/kit/node_modules/@mecua/kit/package.json
-          grep -q "\"version\": \"$v\"" site/package.json
           grep -q "const VERSION = '$v'" server/kit/node_modules/@mecua/kit/index.js
           grep -q "^## $v" CHANGELOG.md
 
