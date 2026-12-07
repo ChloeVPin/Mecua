@@ -95,7 +95,6 @@ takes a screenshot, quits, and resets.
 | --- | --- |
 | [`server/`](server) | What gets installed: launcher, `mecua` command, Kit, skill, smoke test |
 | [`install.sh`](install.sh) | The installer served at mecua.vercel.app/install |
-| [`site/`](site) | The landing page — React, Vite, WebGL glass |
 
 ## Safety
 
