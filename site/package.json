@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/sync-install.mjs && tsc -b && vite build",
     "lint": "oxlint",
     "icons": "bun scripts/render-logo.mjs",
     "preview": "vite preview"
