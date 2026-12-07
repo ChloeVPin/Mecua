@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { drawDom } from './liquid-glass/dom-snapshot'
 
-const MOBILE = '(hover: none) and (pointer: coarse), (max-width: 760px)'
-
 const VERT = `#version 300 es
 in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }
@@ -88,9 +86,7 @@ void main() {
   float f = clamp(1.0 - edge / reach, 0.0, 1.0);
   if (f <= 0.0) { outColor = vec4(0.0); return; }
 
-  // The bend eases in from zero, so the rim meets the page with no seam.
-  float ease = smoothstep(0.0, 1.0, f);
-  vec2 s = mix(fc, glassAt(fc), ease);
+  vec2 s = glassAt(fc);
   vec3 col = pageAt(s);
   float kk = uPrism * f * f;
   vec2 dir = normalize(vec2((fc.x - uRes.x * 0.5) * 0.45, fc.y - uRes.y * 0.5) + 1e-4);
@@ -109,8 +105,7 @@ void main() {
   vec3 ghost = hazeTint(pageAt(s - dir * 90.0 * uDpr * kk));
   col = mix(col, ghost, 0.28 * kk);
   col = mix(col, vec3(1.0), 0.09 * f);
-  // Opaque toward the edge: one refracted image, never a double.
-  outColor = vec4(col, smoothstep(0.0, 0.35, f));
+  outColor = vec4(col, smoothstep(0.0, 0.7, f) * 0.7);
 }
 `
 
@@ -133,9 +128,6 @@ export function PrismEdge() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    // Phones get solid safe-area edges instead (see .safe-edge); Safari's own
-    // bars sit over the viewport edges there.
-    if (window.matchMedia(MOBILE).matches) return
     const gl = canvas.getContext('webgl2', {
       alpha: true,
       premultipliedAlpha: false,
@@ -375,16 +367,9 @@ export function PrismEdge() {
       draw()
     }
 
-    // A request never pulls a pending capture earlier: a short wait (fonts,
-    // layout) must not cut in ahead of the entrance animations settling.
-    let captureAt = 0
     const scheduleCapture = (delay = 250) => {
-      const at = performance.now() + delay
-      if (captureTimer && at <= captureAt) return
       window.clearTimeout(captureTimer)
-      captureAt = at
       captureTimer = window.setTimeout(() => {
-        captureTimer = 0
         if (!disposed) capture()
       }, delay)
     }
@@ -400,11 +385,9 @@ export function PrismEdge() {
       gl.useProgram(program)
       gl.uniform2f(u.res, canvas.width, canvas.height)
       gl.uniform1f(u.dpr, dpr)
-      // Strength is in pixels; ease it on small screens so the rim stays subtle.
-      const small = w < 760
-      gl.uniform1f(u.glass, small ? 0.07 : 0.14)
-      gl.uniform1f(u.reach, small ? 0.75 : 1)
-      gl.uniform1f(u.prism, small ? 0.14 : 0.25)
+      gl.uniform1f(u.glass, 0.14)
+      gl.uniform1f(u.reach, 1)
+      gl.uniform1f(u.prism, 0.25)
       capture()
     }
 
@@ -438,14 +421,6 @@ export function PrismEdge() {
     layout.observe(document.body)
     scheduleCapture(1400)
 
-    // Retake when a hero entrance transition finishes, and once more when all is calm.
-    const onTransitionEnd = (event: TransitionEvent) => {
-      const target = event.target as Element | null
-      if (target?.closest?.('.hero, .icon-band')) scheduleCapture(120)
-    }
-    document.addEventListener('transitionend', onTransitionEnd)
-    const settled = window.setTimeout(() => scheduleCapture(0), 2600)
-
     // Keep the rim live while the video plays under it.
     const onPlay = () => draw()
     const attachVideo = () => {
@@ -463,8 +438,6 @@ export function PrismEdge() {
       cancelAnimationFrame(raf)
       cancelAnimationFrame(loop)
       window.clearTimeout(captureTimer)
-      window.clearTimeout(settled)
-      document.removeEventListener('transitionend', onTransitionEnd)
       classes.disconnect()
       layout.disconnect()
       window.removeEventListener('scroll', onScroll)
@@ -483,15 +456,11 @@ export function PrismEdge() {
   }, [])
 
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        className="prism-edge-canvas"
-        data-prism-edge=""
-        aria-hidden="true"
-      />
-      <div className="safe-edge safe-edge--top" aria-hidden="true" />
-      <div className="safe-edge safe-edge--bottom" aria-hidden="true" />
-    </>
+    <canvas
+      ref={canvasRef}
+      className="prism-edge-canvas"
+      data-prism-edge=""
+      aria-hidden="true"
+    />
   )
 }

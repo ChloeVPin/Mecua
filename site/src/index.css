@@ -15,34 +15,15 @@
     :root {
       --bg-paper: #f8f6f6;
       --bg-tile: #fdfcfc;
-      --bg-pill: #f9f7f7;
       --bg-copy-hover: #f6f3f3;
       --bg-copy-active: #f1efef;
 
       --ink-primary: #080907;
-      --ink-menu: #080808;
       --ink-hero-desc: #302f2b;
       --ink-muted: #777771;
       --ink-copyright: #aaaaaa;
 
       --rule: #eae8e8;
-
-      --thread-bg: #fdfcfc;
-      --thread-border: #ebe8e8;
-      --thread-titlebar: #f2efef;
-      --thread-titlebar-rule: #e6e2e2;
-      --thread-title-text: #6e6e69;
-      --thread-model-bg: #f8f6f6;
-      --thread-model-text: #62625e;
-      --thread-dots: #e5e2e2;
-      --thread-request: #65655f;
-      --thread-request-rule: #e9e6e6;
-      --thread-thinking: #222222;
-      --thread-reply: #92928e;
-      --thread-row-rule: #dedbd9;
-      --thread-control: #85857f;
-      --thread-composer-border: #e2dfdf;
-      --thread-composer-text: #7a7a74;
 
       --font-sans: 'Allo', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -100,42 +81,6 @@
       position: relative;
       padding: 110px 48px 0;
       text-align: center;
-    }
-
-    .hero-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      min-height: 44px;
-    }
-
-    .brand-mark,
-    .menu-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 44px;
-      min-height: 44px;
-      opacity: 1;
-      transition: opacity 150ms ease;
-    }
-
-    .brand-mark:hover,
-    .menu-link:hover {
-      opacity: 0.65;
-    }
-
-    .brand-mark svg {
-      width: 22px;
-      height: 34px;
-      display: block;
-    }
-
-    .menu-link svg {
-      width: 28px;
-      height: 16px;
-      display: block;
-      color: var(--ink-menu);
     }
 
     .hero-headline-wrap {
@@ -223,100 +168,10 @@
       overflow: hidden;
     }
 
-    .video-stage-img {
+    .video-stage .hero-video {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      display: block;
-      will-change: transform;
-    }
-
-    .video-stage-fade {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 40%;
-      background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000000 100%);
-      pointer-events: none;
-    }
-
-    .video-player-bar {
-      position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      line-height: 16px;
-      font-weight: 400;
-      color: #ffffff;
-    }
-
-    .player-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .play-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      height: 32px;
-      padding: 0 14px 0 12px;
-      border-radius: 999px;
-      background-color: #ffffff;
-      color: #111111;
-      font-size: 12px;
-      font-weight: 400;
-      transition: transform 150ms ease;
-    }
-
-    .play-pill:hover {
-      transform: scale(1.04);
-    }
-
-    .play-pill svg {
-      width: 10px;
-      height: 12px;
-      display: block;
-      fill: #111111;
-    }
-
-    .player-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .live-badge {
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.5px;
-      color: #ffffff;
-    }
-
-    .speaker-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      color: #ffffff;
-      opacity: 0.9;
-      transition: opacity 150ms ease;
-    }
-
-    .speaker-btn:hover {
-      opacity: 1;
-    }
-
-    .speaker-btn svg {
-      width: 16px;
-      height: 16px;
       display: block;
     }
 
@@ -456,175 +311,6 @@
       text-wrap: pretty;
     }
 
-    /* Codex Window */
-    .codex-window {
-      width: 100%;
-      max-width: 720px;
-      margin-top: 56px;
-      min-height: 530px;
-      background-color: var(--thread-bg);
-      border: 1px solid var(--thread-border);
-      border-radius: 12px;
-      box-shadow: 0 18px 48px rgba(102, 102, 102, 0.2);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      will-change: transform, opacity;
-    }
-
-    .codex-titlebar {
-      height: 40px;
-      background-color: var(--thread-titlebar);
-      border-bottom: 1px solid var(--thread-titlebar-rule);
-      padding: 0 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-    }
-
-    .codex-title-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--thread-title-text);
-    }
-
-    .codex-knot {
-      width: 14px;
-      height: 14px;
-      color: var(--ink-primary);
-      display: block;
-    }
-
-    .codex-title-right {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-    }
-
-    .codex-model-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      background-color: var(--thread-model-bg);
-      color: var(--thread-model-text);
-      font-size: 11px;
-      line-height: 14px;
-      padding: 4px 6px;
-      border-radius: 4px;
-    }
-
-    .codex-model-pill svg {
-      width: 10px;
-      height: 10px;
-      display: block;
-    }
-
-    .codex-dots {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .codex-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: var(--thread-dots);
-    }
-
-    .codex-body {
-      padding: 0 20px 20px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .codex-request {
-      margin-top: 20px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--thread-request-rule);
-      font-size: 12px;
-      line-height: 19px;
-      color: var(--thread-request);
-    }
-
-    .codex-response {
-      margin-top: 24px;
-      font-size: 12px;
-      line-height: 19px;
-    }
-
-    .codex-thinking {
-      color: var(--thread-thinking);
-      font-weight: 400;
-    }
-
-    .codex-reply {
-      margin-top: 8px;
-      padding-left: 16px;
-      color: var(--thread-reply);
-    }
-
-    .codex-reply strong {
-      font-weight: 500;
-      color: var(--thread-thinking);
-    }
-
-    .codex-empty-row {
-      height: 24px;
-      border-bottom: 1px solid var(--thread-row-rule);
-      margin-top: 12px;
-    }
-
-    .codex-composer-wrap {
-      margin-top: auto;
-      padding-top: 24px;
-    }
-
-    .codex-composer {
-      height: 40px;
-      border: 1px solid var(--thread-composer-border);
-      border-radius: 6px;
-      padding: 0 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background-color: var(--thread-bg);
-    }
-
-    .codex-composer-placeholder {
-      font-size: 11px;
-      line-height: 16px;
-      color: var(--thread-composer-text);
-    }
-
-    .codex-composer-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .codex-action-circle {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background-color: var(--thread-control);
-      color: #ffffff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .codex-action-circle svg {
-      width: 12px;
-      height: 12px;
-      display: block;
-    }
-
     /* Safety by Default */
     .safety-section {
       margin-top: 200px;
@@ -735,41 +421,12 @@
       justify-content: flex-end;
     }
 
-    .footer-credit {
-      margin: 0 0 10px;
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 400;
-      color: var(--ink-muted);
-    }
-
-    .footer-credit a {
-      color: var(--ink-primary);
-      text-decoration: underline;
-      text-decoration-color: rgba(8, 9, 7, 0.22);
-      text-underline-offset: 3px;
-      transition: text-decoration-color 150ms ease;
-    }
-
-    .footer-credit a:hover {
-      text-decoration-color: currentColor;
-    }
-
     .footer-copyright {
       margin: 0;
       font-size: 11px;
       line-height: 15px;
       font-weight: 400;
       color: var(--ink-copyright);
-    }
-
-    .footer-copyright a {
-      color: inherit;
-      transition: color 150ms ease;
-    }
-
-    .footer-copyright a:hover {
-      color: var(--ink-primary);
     }
 
     .footer-disclaimer {
@@ -781,17 +438,6 @@
     }
 
     /* Motion states (applied by JS only when motion is allowed) */
-    .js-motion .hero-top .brand-mark,
-    .js-motion .hero-top .menu-link {
-      opacity: 0;
-      transition: opacity 300ms ease;
-    }
-
-    .js-motion.is-loaded .hero-top .brand-mark,
-    .js-motion.is-loaded .hero-top .menu-link {
-      opacity: 1;
-    }
-
     .js-motion .hero-headline {
       transform: translateY(40px);
       letter-spacing: -8px;
@@ -829,59 +475,6 @@
       transform: scale(1);
     }
 
-    /* Scroll reveals */
-    .js-motion .video-stage-img {
-      transform: scale(1.04);
-      transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-motion .video-stage.is-in .video-stage-img {
-      transform: scale(1);
-    }
-
-    .js-motion .video-player-bar {
-      opacity: 0;
-      transition: opacity 400ms ease 200ms;
-    }
-
-    .js-motion .video-stage.is-in .video-player-bar {
-      opacity: 1;
-    }
-
-    .js-motion .codex-window {
-      opacity: 0;
-      transform: translateY(16px);
-      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
-                  opacity 600ms ease;
-    }
-
-    .js-motion .codex-window.is-in {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .js-motion .codex-request,
-    .js-motion .codex-thinking,
-    .js-motion .codex-reply {
-      opacity: 0;
-      transition: opacity 300ms ease;
-    }
-
-    .js-motion .codex-window.is-in .codex-request {
-      opacity: 1;
-      transition-delay: 150ms;
-    }
-
-    .js-motion .codex-window.is-in .codex-thinking {
-      opacity: 1;
-      transition-delay: 450ms;
-    }
-
-    .js-motion .codex-window.is-in .codex-reply {
-      opacity: 1;
-      transition-delay: 750ms;
-    }
-
     /* Responsive: <= 1200px */
     @media (max-width: 1200px) {
       .col {
@@ -912,10 +505,6 @@
       .how-section {
         grid-template-columns: 1fr 1fr;
         gap: 60px;
-      }
-
-      .codex-window {
-        min-height: 460px;
       }
 
       .footer-legal-col {
@@ -1000,11 +589,6 @@
         max-width: none;
       }
 
-      .codex-window {
-        max-width: 656px;
-        min-height: 420px;
-      }
-
       .safety-section {
         margin-top: 120px;
       }
@@ -1046,32 +630,6 @@
     }
 
     
-    /* Ported video slot + brand mark */
-    .video-stage .hero-video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .brand-mark img {
-      width: 26px;
-      height: 26px;
-      display: block;
-    }
-
-    .js-motion .video-stage {
-      opacity: 0;
-      transform: translateY(16px);
-      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
-                  opacity 600ms ease;
-    }
-
-    .js-motion .video-stage.is-in {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
 @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -1087,32 +645,17 @@
       }
       .js-motion .hero-headline,
       .js-motion .app-icon-tile,
-      .js-motion .video-stage-img,
-      .js-motion .codex-window,
       .js-motion .safety-rule {
         transform: none !important;
         opacity: 1 !important;
       }
       .js-motion .hero-desc,
-      .js-motion .video-player-bar,
-      .js-motion .codex-request,
-      .js-motion .codex-thinking,
-      .js-motion .codex-reply,
       .js-motion .safety-row .safety-title,
-      .js-motion .safety-row .safety-body,
-      .js-motion .hero-top .brand-mark,
-      .js-motion .hero-top .menu-link {
+      .js-motion .safety-row .safety-body {
         opacity: 1 !important;
       }
     }
   
-@media (prefers-reduced-motion: reduce) {
-  .js-motion .video-stage {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-
     .prism-edge-canvas {
       position: fixed;
       inset: 0;
@@ -1122,109 +665,3 @@
       pointer-events: none;
     }
 
-
-    /* Hero video play/pause: quiet glass control, always there when paused. */
-    .video-toggle {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      z-index: 2;
-      display: grid;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(20, 20, 18, 0.38);
-      color: #ffffff;
-      -webkit-backdrop-filter: blur(14px) saturate(160%);
-      backdrop-filter: blur(14px) saturate(160%);
-      opacity: 0;
-      cursor: pointer;
-      transition:
-        opacity 180ms ease,
-        transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-    }
-
-    .video-toggle svg {
-      width: 16px;
-      height: 16px;
-      fill: currentColor;
-    }
-
-    .video-toggle:active {
-      transform: scale(0.94);
-    }
-
-    .video-toggle:focus-visible,
-    .video-toggle.is-paused {
-      opacity: 1;
-    }
-
-    .video-stage:hover .video-toggle {
-      opacity: 1;
-    }
-
-    .hero-video {
-      cursor: pointer;
-    }
-
-    @media (hover: none) {
-      .video-toggle {
-        opacity: 0.85;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .video-toggle {
-        transition: opacity 120ms ease;
-      }
-      .video-toggle:active {
-        transform: none;
-      }
-    }
-
-    /* Phones: no glass rim. Solid white fills the status-bar and home-indicator
-       safe areas, so the page edges follow the iPhone's shape. */
-    .safe-edge {
-      display: none;
-      position: fixed;
-      left: 0;
-      right: 0;
-      z-index: 46;
-      background: #ffffff;
-      pointer-events: none;
-    }
-
-    .safe-edge--top {
-      top: 0;
-      height: env(safe-area-inset-top, 0px);
-    }
-
-    .safe-edge--bottom {
-      bottom: 0;
-      height: env(safe-area-inset-bottom, 0px);
-    }
-
-    @media (hover: none) and (pointer: coarse), (max-width: 760px) {
-      html,
-      body {
-        background-color: #ffffff;
-      }
-
-      .prism-edge-canvas {
-        display: none;
-      }
-
-      .safe-edge {
-        display: block;
-      }
-
-      .hero {
-        padding-top: calc(24px + env(safe-area-inset-top, 0px));
-      }
-
-      .site-footer {
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-      }
-    }

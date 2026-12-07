@@ -2,83 +2,42 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-
-    <title>MECUA · Codex Computer Use for any MCP agent</title>
-    <meta
-      name="description"
-      content="MECUA is a local MCP server that gives Claude Code, opencode, and any MCP coding agent Codex Computer Use: a real mouse, keyboard, and screen on your Mac."
-    />
-    <link rel="canonical" href="%SITE_URL%/" />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#ffffff" media="(max-width: 760px)" />
-    <meta name="theme-color" content="#f8f6f6" />
-
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/logo-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/logo-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f6f6" />
     <meta name="apple-mobile-web-app-title" content="MECUA" />
-    <meta name="application-name" content="MECUA" />
-
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="MECUA" />
-    <meta property="og:locale" content="en_US" />
-    <meta property="og:url" content="%SITE_URL%/" />
-    <meta property="og:title" content="MECUA · Codex Computer Use for any MCP agent" />
+    <title>MECUA</title>
+    <meta
+      name="description"
+      content="MECUA makes Codex Computer Use available to any MCP-capable coding agent. Local, permissioned, on your Mac."
+    />
+    <meta property="og:title" content="MECUA" />
     <meta
       property="og:description"
-      content="A local MCP server that gives any coding agent a real mouse, a keyboard, and the screen itself."
+      content="Codex Computer Use, available to any MCP-capable coding agent."
     />
-    <meta property="og:image" content="%SITE_URL%/og.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://mecua.vercel.app/" />
+    <meta property="og:image" content="https://mecua.vercel.app/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="MECUA: Codex Computer Use for any MCP agent" />
-
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:creator" content="@chloevalesquez" />
-    <meta name="author" content="Chloe V" />
-    <meta name="twitter:title" content="MECUA · Codex Computer Use for any MCP agent" />
+    <meta name="twitter:image" content="https://mecua.vercel.app/og.png" />
+    <meta name="twitter:title" content="MECUA" />
     <meta
       name="twitter:description"
-      content="A local MCP server that gives any coding agent a real mouse, a keyboard, and the screen itself."
+      content="Codex Computer Use, available to any MCP-capable coding agent."
     />
-    <meta name="twitter:image" content="%SITE_URL%/og.png" />
-    <meta name="twitter:image:alt" content="MECUA: Codex Computer Use for any MCP agent" />
-
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "MECUA",
-        "alternateName": "My Everyday Computer Use Agent",
-        "description": "A local MCP server that gives any MCP coding agent Codex Computer Use on macOS.",
-        "url": "%SITE_URL%/",
-        "image": "%SITE_URL%/og.png",
-        "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "macOS",
-        "license": "https://opensource.org/licenses/MIT",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Chloe V", "url": "https://x.com/chloevalesquez" },
-        "sameAs": ["https://github.com/ChloeVPin/Mecua"]
-      }
-    </script>
-
+    <link rel="preload" href="/hero-poster.webp" as="image" type="image/webp" />
     <link rel="preload" href="/fonts/AlloVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/hero-poster.webp" as="image" type="image/webp" fetchpriority="high" />
     <script src="/boot.js"></script>
   </head>
   <body>
-    <div id="root"><!--app--></div>
-    <noscript>
-      <p style="font-family: system-ui, sans-serif; text-align: center; padding: 24px">
-        MECUA works best with JavaScript enabled.
-        <a href="https://github.com/ChloeVPin/Mecua">View the project on GitHub</a>.
-      </p>
-    </noscript>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

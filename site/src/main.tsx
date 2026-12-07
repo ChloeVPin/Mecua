@@ -1,16 +1,10 @@
 import { StrictMode } from 'react'
-import { createRoot, hydrateRoot } from 'react-dom/client'
-import '@fontsource/jetbrains-mono/latin-400.css'
+import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
-const root = document.getElementById('root')!
-const app = (
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 )
-
-// Production HTML is prerendered; development starts empty.
-if (root.firstElementChild) hydrateRoot(root, app)
-else createRoot(root).render(app)

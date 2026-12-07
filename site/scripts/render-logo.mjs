@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
@@ -36,4 +36,26 @@ const ico = spawnSync(
   { stdio: 'ignore' },
 )
 console.log(ico.status === 0 ? 'favicon.ico' : 'favicon.ico skipped')
-// site.webmanifest is maintained by hand in public/.
+
+writeFileSync(
+  `${publicDir}site.webmanifest`,
+  JSON.stringify(
+    {
+      name: 'MECUA',
+      short_name: 'MECUA',
+      description:
+        'My Everyday Computer Use Agent. Codex Computer Use for any MCP-capable coding agent.',
+      start_url: '/',
+      display: 'standalone',
+      background_color: '#f8f6f6',
+      theme_color: '#f8f6f6',
+      icons: [
+        { src: '/icons/logo-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/logo-512.png', sizes: '512x512', type: 'image/png' },
+      ],
+    },
+    null,
+    2,
+  ) + '\n',
+)
+console.log('site.webmanifest')

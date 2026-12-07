@@ -5,14 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && bun scripts/prerender.mjs",
+    "build": "tsc -b && vite build",
     "lint": "oxlint",
     "icons": "bun scripts/render-logo.mjs",
-    "preview": "vite preview",
-    "og": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=4000 --screenshot=\"$PWD/public/og.png\" \"file://$PWD/scripts/og/og.html\" && bun -e 'import sharp from \"sharp\"; const b=await sharp(\"public/og.png\").png({palette:true,colors:256,quality:92,dither:1,compressionLevel:9}).toBuffer(); await Bun.write(\"public/og.png\", b)'"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/jetbrains-mono": "^5.3.0",
     "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

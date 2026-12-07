@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 /** Hero entrance and the one-shot video-stage reveal. */
-export function useEntranceMotion() {
+export function useJuiceMotion() {
   useEffect(() => {
     const root = document.documentElement
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
