@@ -47,16 +47,16 @@ plugin_file() {
 }
 
 cmd_version() {
-  printf 'mecua %s\n' "$VERSION"
-  printf 'kit   %s\n' "$(kit_version || echo none)"
-  if mecua_find_runtime; then printf 'codex runtime %s\n' "$(cua_version || echo unknown)"; else printf 'codex runtime not found\n'; fi
+  printf 'Mecua %s\n' "$VERSION"
+  printf 'Kit   %s\n' "$(kit_version || echo none)"
+  if mecua_find_runtime; then printf 'Codex runtime %s\n' "$(cua_version || echo unknown)"; else printf 'Codex runtime not found\n'; fi
 }
 
 cmd_doctor() {
   FAILED=0
   CI_MODE=0
   [ "${1:-}" = "--ci" ] && CI_MODE=1
-  printf '%sMECUA doctor%s %s(mecua %s)%s\n\n' "$B" "$N" "$D" "$VERSION" "$N"
+  printf '%sMECUA doctor%s %s(Mecua %s)%s\n\n' "$B" "$N" "$D" "$VERSION" "$N"
 
   if [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ]; then ok "macOS on Apple Silicon"
   else bad "MECUA needs macOS on Apple Silicon" "This Mac reports $(uname -s) $(uname -m)."; fi
@@ -158,7 +158,7 @@ cmd_permissions() {
 }
 
 cmd_update() {
-  command -v curl >/dev/null 2>&1 || { printf 'mecua update needs curl.\n' >&2; exit 1; }
+  command -v curl >/dev/null 2>&1 || { printf 'Mecua update needs curl.\n' >&2; exit 1; }
   curl -fsSL "$INSTALL_URL" | MECUA_UPDATE=1 sh
 }
 

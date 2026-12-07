@@ -16,7 +16,7 @@ export MECUA_ROOT
 . "$MECUA_ROOT/lib/discover.sh"
 mecua_load_config
 
-fail() { printf 'mecua: %s\nRun `mecua doctor` for help.\n' "$1" >&2; exit 1; }
+fail() { printf 'Mecua: %s\nRun `mecua doctor` for help.\n' "$1" >&2; exit 1; }
 
 mecua_find_runtime || fail "Codex Computer Use runtime not found. Install the Codex app and enable Computer Use, or set CUA_HOME."
 mecua_find_helper || fail "Codex Computer Use helper not found. Enable Computer Use in the Codex app once, or set SKY_CUA_SERVICE_PATH."
@@ -90,7 +90,7 @@ if (fromPlugin) {
     if (!OWN.has(key) && typeof value === "string") env[key] = value;
   }
 } else {
-  console.error("mecua: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
+  console.error("Mecua: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
 }
 
 // The runtime builds `cua` from this one import. The plugin normally provides it;
@@ -105,13 +105,13 @@ env.NODE_REPL_UNTRUSTED_ENV_ALLOWLIST = [...allow].join(",");
 
 // Load MECUA Kit after the runtime. A Kit problem never stops the server.
 env.NODE_REPL_JS_BANNER = (env.NODE_REPL_JS_BANNER ?? "") +
-  "try { await import(\"@mecua/kit\"); } catch (error) { console.error(\"mecua: kit unavailable:\", error?.message ?? error); }\n";
+  "try { await import(\"@mecua/kit\"); } catch (error) { console.error(\"Mecua: kit unavailable:\", error?.message ?? error); }\n";
 
 const flags = ["--require-browser-access", ...(env.MECUA_SANDBOX_FLAG ? [env.MECUA_SANDBOX_FLAG] : [])];
 const child = spawn(process.argv[1], [...flags, ...process.argv.slice(2)], { env, stdio: "inherit" });
 const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of signals) process.on(signal, () => child.kill(signal));
-child.on("error", (error) => { console.error("mecua: " + error.message); process.exitCode = 1; });
+child.on("error", (error) => { console.error("Mecua: " + error.message); process.exitCode = 1; });
 child.on("exit", (code, signal) => {
   for (const name of signals) process.removeAllListeners(name);
   if (signal) process.kill(process.pid, signal);
