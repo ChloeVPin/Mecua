@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+.video-frames/
+
+# Design references (contain private, expiring download URLs)
+juice/
+
+# Env / secrets
+.env
+.env.*

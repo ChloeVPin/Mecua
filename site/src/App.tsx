@@ -2,10 +2,10 @@ import { CommandPill } from './components/CommandPill'
 import { HeroVideo } from './components/HeroVideo'
 import { LiveLogo } from './components/LiveLogo'
 import { PrismEdge } from './components/PrismEdge'
-import { useEntranceMotion } from './hooks/useEntranceMotion'
+import { useJuiceMotion } from './hooks/useJuiceMotion'
 
 export default function App() {
-  useEntranceMotion()
+  useJuiceMotion()
 
   return (
     <>
@@ -26,7 +26,8 @@ export default function App() {
         </p>
       </header>
 
-      <main>
+
+
       <section className="stage-wrap" aria-label="Demo video">
         <div className="video-stage" id="video-stage">
           <HeroVideo />
@@ -44,13 +45,13 @@ export default function App() {
         <CommandPill />
       </section>
 
-      <div className="col">
+      <main className="col">
         <section className="how-section" id="how-section">
           <div>
             <h2 className="statement-heading">How it works</h2>
             <p className="how-copy">
               MECUA runs locally on Apple Silicon macOS (about 247 MB). Any
-              MCP-capable client, including Claude Code and opencode, talks to it
+              MCP-capable client, including Claude Code and Molly, talks to it
               over stdio. The agent sees the screen, reads the accessibility
               tree, and drives the mouse and keyboard through Codex Computer
               Use. Verified opening Calculator, entering 17 × 23, reading 391
@@ -108,7 +109,7 @@ export default function App() {
             </article>
           </div>
         </section>
-      </div>
+      </main>
 
       <section className="closing-section">
         <h2 className="statement-heading">
@@ -121,8 +122,6 @@ export default function App() {
         </div>
       </section>
 
-      </main>
-
       <footer className="col site-footer" id="footer-links">
         <div className="footer-links-col">
           <p className="footer-label">Explore</p>
@@ -130,36 +129,12 @@ export default function App() {
             <a href="#setup">Setup</a>
             <a href="#how-section">How it works</a>
             <a href="#safety-section">Safety</a>
-            <a
-              href="https://github.com/ChloeVPin/Mecua"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              GitHub <span aria-hidden="true">↗</span>
-            </a>
           </nav>
         </div>
 
         <div className="footer-legal-col">
-          <p className="footer-credit">
-            Made by{' '}
-            <a
-              href="https://x.com/chloevalesquez"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Chloe V
-            </a>
-          </p>
           <p className="footer-copyright">
-            © 2026 MECUA · MIT License ·{' '}
-            <a
-              href="https://github.com/ChloeVPin/Mecua/blob/main/CHANGELOG.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {`v${__MECUA_VERSION__}`}
-            </a>
+            © 2026 MECUA. All rights reserved.
           </p>
           <p className="footer-disclaimer">
             Unofficial, personal-use packaging of Codex Computer Use for local

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { GlassCard } from './liquid-glass/glass-card'
 
-const DISPLAY = 'curl -fsSL https://mecua.vercel.app/install | sh'
-const FULL = DISPLAY
+const DISPLAY = 'claude mcp add mecua -- ./bin/cua-mcp'
+const FULL =
+  'claude mcp add --transport stdio --scope user mecua -- "$HOME/agents-shared/codex-computer-use/bin/cua-mcp"'
 
 export function CommandPill() {
   const [copied, setCopied] = useState(false)
