@@ -421,6 +421,24 @@
       justify-content: flex-end;
     }
 
+    .footer-credit {
+      margin: 0 0 14px;
+      font-size: 11px;
+      line-height: 15px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .footer-credit a {
+      color: var(--ink-primary);
+      text-decoration: none;
+      transition: opacity 150ms ease;
+    }
+
+    .footer-credit a:hover {
+      opacity: 0.65;
+    }
+
     .footer-copyright {
       margin: 0;
       font-size: 11px;
