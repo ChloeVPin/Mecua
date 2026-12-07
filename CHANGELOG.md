@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2
+
+- **The site source moved to a private repository.** The public repo now carries
+  only the MCP server, installer, skill and docs.
+- **User-facing names are capitalized.** `mecua version` and `mecua doctor` print
+  `Mecua`, `Kit` and `Codex runtime`; command names stay lowercase.
+- **Installer stays at `/install`.** The site serves the canonical installer and
+  syncs it at build time.
+- **Public git history cleaned.** The site source is no longer present in any
+  public commit.
+
 ## 0.1.1
 
 First release: one line from nothing to an agent driving your Mac.
