@@ -21,9 +21,19 @@ jobs:
           done
       - name: JSON
         run: |
-          for f in server/mcp/*.json server/compat.json server/kit/node_modules/@mecua/kit/package.json; do
+          for f in server/mcp/*.json server/compat.json server/lib/agent-guidance.json server/kit/node_modules/@mecua/kit/package.json; do
             python3 -m json.tool "$f" > /dev/null
           done
+      - name: Guidance stays agent-agnostic
+        run: |
+          python3 - <<'PY'
+          import json
+          g = json.load(open("server/lib/agent-guidance.json"))
+          d = g["js"]["description"]
+          assert "exactly one" in d and "cua.getApp" in d, "entry-point rule missing"
+          for token in ("::browser-complete", "mention=tab-v1", "mcpapps"):
+              assert token not in d, f"Codex app chrome leaked into guidance: {token}"
+          PY
       - name: Versions agree
         run: |
           v=$(cat server/VERSION)

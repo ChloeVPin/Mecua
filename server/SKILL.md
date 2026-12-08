@@ -5,9 +5,19 @@ description: Control macOS apps through MECUA, a local MCP server for Codex Comp
 
 Use the `js` and `js_reset` tools of the `mecua` MCP server. Prefer purpose-built APIs, CLIs, connectors, and app skills when they can complete the task. MECUA runs the Codex Computer Use runtime already on this Mac. If the server doesn't start or misbehaves, ask the user to run `mecua doctor`. `globalThis.mecua.info()` reports the MECUA Kit version.
 
+## Talking while you work
+
+The user sees your tool calls and your chat text, not your hidden reasoning. Make the reasoning visible:
+
+- Before each call, one short sentence in chat: what you are about to do and why.
+- Put the same intent in the `js` call's `title`, present-progressive and a few words long ("Opening Calculator", "Reading the keypad").
+- After each observation, one short sentence: what the screen now shows.
+- Never paste JavaScript, tool arguments, or marker tokens into chat. Code belongs only inside the `js` tool.
+- Keep reasoning in chat, not inside the code: no commentary comments, and no `nodeRepl.write` for thoughts.
+
 ## Before starting
 
-Serialize Computer Use across agents: check your client's connected MCP sessions and coordinate with other agents before opening a new one. Inspect `pgrep -fl node_repl` if terminal access is available; a process is evidence of a possible existing session, not proof it is idle. Reuse your own existing session; never reset or terminate another agent's session. Agree on a single owner of desktop focus for the entire action/observation sequence. Stop if ownership is unclear. This skill is advisory; the wrapper does not implement a global lock.
+Serialize Computer Use across agents: check your client's connected MCP sessions and coordinate with other agents before opening a new one. Inspect `pgrep -fl node_repl` if terminal access is available; a process is evidence of a possible existing session, not proof it is idle. Reuse your own existing session; never reset or terminate another agent's session. Agree on a single owner of desktop focus for the entire action/observation sequence. Stop if ownership is unclear. This skill is advisory; the wrapper does not implement a global lock. Your client must support MCP form elicitation so approvals reach the user; if it doesn't, stop and tell the user instead of working around it.
 
 ## Mandatory first call
 
@@ -58,7 +68,7 @@ macOS has no separate documented window-selection API here; use the app's return
 
 After actions, fetch current AX state before deciding the next action. Re-derive indices from that state. After screenshot-only observation, fetch a full AX snapshot before using indices. Deterministic input and the resulting snapshot may share one call. Do not add artificial waits. Observation methods emit their own output. Use `nodeRepl.write(value)` for other values and `nodeRepl.emitImage(bytes)` for other images.
 
-`js_reset` discards bindings and restarts the REPL bootstrap; it does not close apps or tabs. `js_add_node_module_dir` exists but is unnecessary for ordinary CUA use.
+`js_reset` discards bindings and restarts the REPL bootstrap; it does not close apps or tabs. `js_add_node_module_dir` exists but is unnecessary for ordinary CUA use. `turn_ended` is host bookkeeping; don't call it yourself.
 
 ## Hard safety rules
 

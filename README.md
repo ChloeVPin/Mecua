@@ -12,7 +12,7 @@ It runs on your Mac and keeps screenshots, keystrokes, and accessibility data th
 curl -fsSL https://mecua.vercel.app/install | sh
 ```
 
-Needs macOS on Apple Silicon and the Codex app with Computer Use turned on. The installer puts Mecua in `~/.mecua`, finds Codex, registers Mecua with Claude Code and opencode if they are installed, installs the skill, and opens the permission panes. Run it again to update.
+Needs macOS on Apple Silicon and the Codex app with Computer Use turned on. The installer puts Mecua in `~/.mecua`, finds Codex, registers Mecua with Claude Code and opencode if they are installed, installs its skill for each client, and opens the permission panes. Run it again to update.
 
 ## Permissions
 

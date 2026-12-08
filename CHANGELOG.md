@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.3
+
+- **Agent guidance is Mecua's own.** The `js` tool description and server
+  instructions now come from `lib/agent-guidance.json` instead of the Codex app's
+  plugin text: no @-mentions, browser activities or marker tokens, plus a plain
+  request to say intent in chat and in `title`. `MECUA_TOOL_PROFILE=codex` keeps
+  the installed plugin's text.
+- **Agents reason in the open.** The skill asks for one sentence of intent before
+  each call, the same intent in `title`, one sentence about what was observed
+  after, and no code or marker tokens in chat.
+- **The skill reaches opencode too.** `mecua register` installs it in
+  `$XDG_CONFIG_HOME/opencode/skills/mecua` (or `~/.config`), backs up a differing
+  copy as `SKILL.md.bak`, and `mecua doctor` warns when an installed skill is
+  outdated.
+- **Uninstall cleans opencode.** It removes the MCP entry from `opencode.json`
+  directly, in both V1 and V2 shapes, since opencode has no remove command.
+- **Smaller fixes.** Doctor shows the launcher's real error message; the plugin
+  version it inspects matches the one the launcher uses; the installer verifies
+  `MECUA_SHA256` when set.
+- **Docs and CI.** The server README covers the guidance profile, the
+  runtime-update workflow and the elicitation requirement; CI checks that the
+  guidance keeps the entry-point rule and no Codex app chrome.
+
 ## 0.1.2
 
 - **The site source moved to a private repository.** The public repo now carries

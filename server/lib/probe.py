@@ -53,7 +53,7 @@ def receive(want, timeout):
 
 def last_error():
     lines = [l for l in buffers["err"].decode(errors="replace").splitlines() if l.strip()]
-    mine = [l for l in lines if l.startswith("mecua: ")]
+    mine = [l for l in lines if l.lower().startswith("mecua: ")]
     if mine:
         return mine[0][len("mecua: "):]
     return lines[-1] if lines else "no output"

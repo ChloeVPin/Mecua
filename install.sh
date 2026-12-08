@@ -8,6 +8,7 @@
 #
 # Options (environment):
 #   MECUA_REF=v0.1.1     install a specific release or branch (default: latest release)
+#   MECUA_SHA256=<hex>   verify the downloaded tarball against this sha256
 #   MECUA_SOURCE=/path   install from a local checkout instead of downloading
 set -eu
 
@@ -48,6 +49,12 @@ else
   step "Downloading MECUA $REF"
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$REF" -o "$WORK/mecua.tar.gz" \
     || die "Couldn't download MECUA $REF."
+  if [ -n "${MECUA_SHA256:-}" ]; then
+    command -v shasum >/dev/null 2>&1 || die "MECUA_SHA256 needs shasum."
+    actual=$(shasum -a 256 "$WORK/mecua.tar.gz" | awk '{print $1}')
+    [ "$actual" = "$MECUA_SHA256" ] || die "Checksum mismatch for MECUA $REF: expected $MECUA_SHA256, got $actual."
+    step "Checksum verified"
+  fi
   tar -xzf "$WORK/mecua.tar.gz" -C "$WORK"
   SRC=$(find "$WORK" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)
   [ -n "$SRC" ] && [ -f "$SRC/VERSION" ] || die "The download didn't contain a MECUA server."

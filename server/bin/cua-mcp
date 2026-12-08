@@ -83,6 +83,36 @@ function pluginEnv() {
   }
 }
 
+// Client-agnostic tool text that asks the model to reason in chat instead of
+// echoing actions. It replaces Codex app chrome (mentions, activities, marker
+// tokens) that only makes sense inside Codex. MECUA_TOOL_PROFILE=codex keeps
+// the text from the installed plugin unchanged.
+function applyGuidance(env) {
+  if (process.env.MECUA_TOOL_PROFILE === "codex") return;
+  let guidance;
+  try {
+    guidance = JSON.parse(readFileSync(join(env.MECUA_ROOT, "lib/agent-guidance.json"), "utf8"));
+  } catch (error) {
+    console.error("Mecua: agent guidance unavailable:", error?.message ?? error);
+    return;
+  }
+  let overrides;
+  try {
+    overrides = JSON.parse(env.NODE_REPL_TOOL_OVERRIDES ?? "{}");
+  } catch {
+    overrides = {};
+  }
+  overrides.server_instructions = guidance.server_instructions ?? overrides.server_instructions;
+  overrides.tools = overrides.tools ?? {};
+  overrides.tools.js = overrides.tools.js ?? {};
+  overrides.tools.js.description = guidance.js?.description ?? overrides.tools.js.description;
+  overrides.tools.js.field_descriptions = {
+    ...(overrides.tools.js.field_descriptions ?? {}),
+    ...(guidance.js?.field_descriptions ?? {}),
+  };
+  env.NODE_REPL_TOOL_OVERRIDES = JSON.stringify(overrides);
+}
+
 const env = { ...process.env, CUA_MCP_SIGNED_PARENT: "1" };
 const fromPlugin = pluginEnv();
 if (fromPlugin) {
@@ -92,6 +122,7 @@ if (fromPlugin) {
 } else {
   console.error("Mecua: Codex Computer Use plugin not found; starting without its tool descriptions. Enable Computer Use in Codex, or set CUA_PLUGIN_MCP_JSON.");
 }
+applyGuidance(env);
 
 // The runtime builds `cua` from this one import. The plugin normally provides it;
 // without the plugin, start it anyway so computer use still works.
