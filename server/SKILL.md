@@ -13,21 +13,23 @@ Every job has the same shape: **choose where, open, work in a loop, hand over wh
 
 | Situation | Where |
 | --- | --- |
-| The app isn't open yet and the user doesn't need to watch | The space |
+| The app isn't open yet and the user doesn't need to watch | Your own space |
 | The app is already open on the user's screen, or the task is about what is there | The user's screen |
 | The user said where | There |
 | You have no shell, or the space won't start | The user's screen |
 
-The **space** is a second display only you use. The user keeps working and sees yours in a small live preview. Prefer it: on their screen you are in their way.
+A **space** is a display only you use. The user keeps working and sees yours in a small live preview. Prefer it: on their screen you are in their way. Read [references/space.md](references/space.md) first. It covers apps that are already open, exit codes, and handing over.
 
 ```sh
-~/.mecua/bin/mecua space start
-~/.mecua/bin/mecua space open Calculator
+~/.mecua/bin/mecua space start "Fix login bug" --by Claude
+~/.mecua/bin/mecua space open Calculator --in "Fix login bug"
 ```
 
-`start` prints `open` when it made a new space, and `already open` when there was one. Remember which: it decides whether you close it at the end. When you made it, tell the user in one sentence that they can watch in the preview, step in with its **Step in** button, and press Control-Option-Escape to come back.
+**Always label it.** The name is the task in two to four words, and `--by` is the app you run in, such as Claude, Codex or opencode. The preview then says `Claude · Fix login bug`, which is how the user tells several agents apart. Give the same name to every later command. Leave out anything private: the label is on their screen.
 
-Then continue below exactly as you would anywhere else. Read [references/space.md](references/space.md) before your first `space` command: it covers apps that are already open, exit codes, and handing over.
+`start` prints `open` when it made a new space, and `already open` when there was one. `already open` on a name you haven't used means another agent has it, so pick a different name. When you made it, tell the user in one sentence that they can watch in the preview, step in with its **Step in** button, and press Control-Option-Escape to come back.
+
+Then continue below exactly as you would anywhere else.
 
 On the user's screen, say what you are about to open before you open it, and finish quickly.
 
@@ -49,7 +51,7 @@ The user is asked to allow each app. Mecua remembers a yes for that app until th
 
 1. **Observe.** Read the accessibility state. Use a screenshot only for what text can't tell you.
 2. **Decide.** Pick the next action from the state you just read. Element numbers hold until the interface changes, so take them from the latest state every time.
-3. **Act, and observe in the same call.** Group steps that are certain and leave the layout alone, such as pressing several keys on a keypad. End the group before anything that opens something new, or could send, submit, buy or delete.
+3. **Act, and observe in the same call.** Group steps that are certain, such as pressing several keys on a keypad. End the group before anything that opens something new, or could send, submit, buy or delete.
 4. **Check.** The action worked when the new state shows it, not when the call returned.
 
 ```javascript
@@ -68,18 +70,18 @@ Some steps belong to the user: signing in, passwords and codes, CAPTCHAs, permis
 In the space, point them at it and wait:
 
 ```sh
-~/.mecua/bin/mecua space ask "Sign in to GitHub, then press Done"
+~/.mecua/bin/mecua space ask "Sign in to GitHub, then press Done" --in "Fix login bug"
 ```
 
-On their screen, ask in chat.
+Do the same when they want to see a result before you put it away. On their screen, ask in chat.
 
 **Done means that one step is finished. It approves nothing else.** Read the state again before you go on.
 
 ## 5. Clean up
 
 - Check the visible result before you say it worked. Say what you couldn't do or didn't check.
-- Quit the apps you opened with `await app.pressKey("super+q")`, unless the user wants them or they hold unsaved work.
-- Close the space if `start` printed `open`: `~/.mecua/bin/mecua space stop`. Leave it if it was `already open`. Windows still open there move to the user's screen.
+- Quit the apps you opened with `await app.pressKey("super+q")`, unless the user wants them or they hold unsaved work. They take a moment to go: wait until `apps` in `space status` no longer lists them.
+- Close the space you made: `~/.mecua/bin/mecua space stop "Fix login bug"`. Never close another agent's. Windows still open there move to the user's screen.
 
 ## Talk while you work
 
@@ -91,7 +93,7 @@ The user sees your chat and the `title` of each call, not your reasoning or code
 
 ## Share the Mac
 
-One agent at a time per app, and one on the user's screen. If another agent may be working (`pgrep -fl node_repl` lists sessions, busy or not), agree on who goes first. Never reset or end a session that isn't yours. If you can't tell whose turn it is, ask the user.
+Work in your own space and stay out of other agents'. An app can be in one space at a time, so it's one agent at a time per app, and one on the user's screen. `space status` shows which spaces are open and what is in them. If someone else has what you need, wait or ask the user who goes first. Never reset or end a session that isn't yours.
 
 ## Rules that always apply
 

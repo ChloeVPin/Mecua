@@ -14,15 +14,17 @@ curl -fsSL https://mecua.vercel.app/install | sh
 
 Needs macOS on Apple Silicon and the Codex app with Computer Use turned on. The installer puts Mecua in `~/.mecua`, finds Codex, registers Mecua with Claude Code and opencode if they are installed, installs its skill for each client, and opens the permission panes. Run it again to update.
 
-## The space
+## Spaces
 
 ```sh
-mecua space start
+mecua space start "Fix login bug" --by Claude
 ```
 
-Gives the agent its own display, so it can use apps while you keep your screen, pointer and keyboard. You watch it in a small live preview that you can drag anywhere or tuck into a side of the screen. When the agent needs you, the preview says so: step in, do your part, and press Control-Option-Escape to come back.
+Gives an agent its own display, so it can use apps while you keep your screen, pointer and keyboard. You watch it in a small live preview labelled `Claude · Fix login bug`, which you can drag anywhere or tuck into a side of the screen. When the agent needs you, the preview says so: step in, do your part, and press Control-Option-Escape to come back.
 
-The first run builds it, which needs the Xcode Command Line Tools (`xcode-select --install`). It uses a private macOS feature, so a macOS update could break it. [How it works](server/README.md#the-space).
+Up to six can be open. Their previews stack: scroll to flip through, fan them out, or drag one off on its own.
+
+The first run builds it, which needs the Xcode Command Line Tools (`xcode-select --install`). It uses a private macOS feature, so a macOS update could break it. [How it works](server/README.md#spaces).
 
 ## Permissions
 
@@ -36,7 +38,7 @@ In System Settings → Privacy & Security, turn on **Codex Computer Use** under 
 | `mecua update` | Update to the latest release |
 | `mecua register` | Register with your MCP clients again |
 | `mecua permissions` | Open the two Privacy & Security panes |
-| `mecua space` | Open, use and close the agent's own display |
+| `mecua space` | Open, use and close displays for agents |
 | `mecua uninstall` | Remove Mecua. Codex is never touched |
 | `mecua version` | Mecua, Kit, and Codex runtime versions |
 

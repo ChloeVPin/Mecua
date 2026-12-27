@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- **The space.** `mecua space` gives the agent its own display, so it can use apps
-  while you keep your screen, pointer and keyboard. A live preview floats on your
-  screen: drag it anywhere, tuck it into a side, hide it from the menu bar, or step
-  in and use the agent's screen yourself. `mecua space ask` shows you a message there
-  and waits until you are done.
+- **Spaces.** `mecua space` gives an agent its own display, so it can use apps while
+  you keep your screen, pointer and keyboard. A live preview floats on your screen:
+  drag it anywhere, tuck it into a side, hide it from the menu bar, or step in and
+  use the agent's screen yourself. `mecua space ask` shows you a message there and
+  waits until you are done.
+- **Several at once.** Up to six spaces, each labelled with its agent and task. Their
+  previews stack: scroll to flip through, fan them out, drag one off on its own, or
+  line them all up from the menu bar.
 - **One approval per app.** Outside the Codex app, every single action asked for
   permission again. Now a yes counts for that app until the session ends.
 - **A new skill.** It walks through a job from choosing where to work to cleaning up,

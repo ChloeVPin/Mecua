@@ -1,24 +1,30 @@
-# The space
+# Spaces
 
-A second display that belongs to you. It isn't a virtual machine: the same apps, files and sign-ins are there, and so is the clipboard.
+A space is a display that belongs to you. It isn't a virtual machine: the same apps, files and sign-ins are there, and so is the clipboard.
 
-Commands are `~/.mecua/bin/mecua space ...`. The first one builds the space, which needs the Xcode Command Line Tools and takes a few seconds.
+Commands are `~/.mecua/bin/mecua space ...`. The first one builds the program, which needs the Xcode Command Line Tools and takes a few seconds.
 
 | Command | Does | Exit code |
 | --- | --- | --- |
-| `start` | Opens the space and its preview. Prints `open`, or `already open` if there was one | 0 |
-| `open APP [FILE or URL]` | Opens an app there without taking focus. APP is a name, bundle ID or path | 0, or 2 if the app is already open on the user's screen |
-| `ask "MESSAGE"` | Shows the message on the preview and waits. Prints `done`, `not now` or `cancelled` | 0 done, 3 not now, 1 cancelled |
-| `status` | What is going on, as JSON | 0 |
-| `stop` | Closes the space, and returns once it is gone | 0 |
+| `start NAME --by AGENT` | Opens a space and its preview. Prints `open`, or `already open` if there was one by that name | 0 |
+| `open APP [FILE or URL] --in NAME` | Opens an app there without taking focus. APP is a name, bundle ID or path | 0, or 2 if the app is already open somewhere else |
+| `ask "MESSAGE" --in NAME` | Shows the message on the preview and waits. Prints `done`, `not now` or `cancelled` | 0 done, 3 not now, 1 cancelled |
+| `status` | Every open space, as JSON | 0 |
+| `stop NAME` | Closes the space, and returns once it is gone | 0 |
 
-Everything but `start` exits with 1 and says `No space is open` when there is none. After `stop`, that is what you want to see. Any other failure is also 1, with the reason in the output.
+Everything but `start` exits with 1 and says `No space is open` when there is none. Any other failure is also 1, with the reason in the output.
+
+## Several spaces
+
+Up to six can be open, each with its own label, apps and preview. Use one per task, so the user can see at a glance who is doing what. Usually that is one for you. Open a second only when you have two separate tasks going, and close each when its task ends.
+
+Without a name, every command means a space called `Space`. That is fine for a quick try. For real work, name it.
 
 ## Opening apps
 
 Open the app with `space open` first, and only then with `cua.getApp`. `getApp` alone starts it on the user's screen.
 
-- **Exit code 2** means the user has this app open, with their windows in it. Leave it. Use another app, work on their screen with their agreement, or ask whether you may move it. Only after a yes: `space open APP --take`.
+- **Exit code 2** means the app is open on the user's screen or in another space, and the output says which. In another space, another agent is using it: use a different app or wait. On the user's screen, leave it. Use another app, work on their screen with their agreement, or ask whether you may move it. Only after a yes from the user: add `--take`.
 - **"Open with no window yet"** is normal for apps that start empty. Open one yourself, usually with `await app.pressKey("super+n")`. It goes to the space.
 - New windows of an app you opened there go to the space too. Some show on the user's screen for a moment first.
 - An app there that pushes itself to the front is sent back, so the user keeps their keyboard.
@@ -38,22 +44,23 @@ Then:
 | Answer | Do |
 | --- | --- |
 | `done` | Read the state. If the step should have changed something, check that it did |
-| `not now` | Don't ask again. Do what you can without it, and say what is left |
+| `not now` | Don't ask again. Do what you can without it, and say what is left. If you only wanted to show a result, give it in chat and clean up |
 | `cancelled` | The space or your command was closed. Find out before you go on |
 
 ## While the user is inside
 
-They can step in at any time. `status` then shows `"userInside": true`. Don't act until it is `false`: you would both be using the same window. Check it before you continue after a pause, and read the state again, because they may have changed something.
+They can step in at any time. Your space in `status` then shows `"userInside": true`. Don't act until it is `false`: you would both be using the same window. Check it before you continue after a pause, and read the state again, because they may have changed something.
 
-`status` also has `apps` (what lives in the space), `asking` (the message showing, or `null`) and `preview` (`shown`, `tucked` or `hidden`).
+`status` prints `{"spaces": [...]}`. Find yours by `name`. It also has `apps` (what lives there), `asking` (the message showing, or `null`) and `preview` (`shown`, `tucked` or `hidden`).
 
 ## What the user can do
 
 - Hover over the preview for its icons. **Step in** moves their pointer inside. Pushing past an edge or pressing Control-Option-Escape brings it back.
 - They can drag the preview anywhere, or over a side edge to tuck it away. The menu bar icon hides it and brings it back.
+- Several previews start as one stack. Scrolling flips through it, and the button in its corner fans it out. Drag a preview out to put it on its own, or onto another to stack them. The menu bar icon also lines them all up. An `ask` brings yours to the front.
 
 ## Limits
 
 - The clipboard is shared. Use `app.paste`, which puts back what was there.
-- Other agents share the space too. Close it only if you started it.
+- An app is in one space at a time, so two agents can't use the same app at once.
 - It relies on a private macOS feature. If `start` fails, work on the user's screen instead and tell them.

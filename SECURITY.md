@@ -10,9 +10,10 @@ Mecua lets an agent operate your Mac. Treat it like handing someone your keyboar
   credential entry and CAPTCHAs. These are instructions, not enforcement.
 - You allow each app once per session. Mecua keeps that in memory only, and asks
   again if you refused or the risk level changed.
-- The space keeps an agent out of your way, not away from your data. It has the same
+- A space keeps an agent out of your way, not away from your data. It has the same
   apps, files, sign-ins and clipboard as the rest of your Mac.
-- Use one agent per desktop. The wrapper has no global lock.
+- Let agents take turns. Each can have its own space, but two acting at the same
+  moment hasn't been tested. The wrapper has no global lock.
 - Mecua copies no credentials, tokens, sessions or configuration from Codex.
 
 ## Reporting

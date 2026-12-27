@@ -196,6 +196,7 @@ cmd_uninstall() {
     read -r answer </dev/tty || answer=n
     case "$answer" in y|Y|yes|YES) ;; *) printf 'Cancelled.\n'; exit 0 ;; esac
   fi
+  if [ -x "$MECUA_ROOT/space/space" ]; then pkill -f "^$MECUA_ROOT/space/space run" 2>/dev/null || true; defaults delete mecua.space >/dev/null 2>&1 || true; fi
   if [ -n "$CLAUDE_BIN" ]; then "$CLAUDE_BIN" mcp remove mecua -s user >/dev/null 2>&1 || true; ok "Unregistered from Claude Code"; fi
   rm -rf "$HOME/.claude/skills/mecua" "$CONFIG_HOME/opencode/skills/mecua"
   # opencode has no remove command, so edit its config directly.
@@ -220,11 +221,11 @@ cmd_uninstall() {
   ok "Removed $MECUA_ROOT"
 }
 
-# The space is one source file, built here on first use and again when it changes.
+# Spaces come from one source file, built here on first use and again when it changes.
 cmd_space() {
   bin="$MECUA_ROOT/space/space"
   if [ ! -x "$bin" ] || [ "$bin.m" -nt "$bin" ]; then
-    xcode-select -p >/dev/null 2>&1 || { printf 'The space needs the Xcode Command Line Tools: xcode-select --install\n' >&2; exit 1; }
+    xcode-select -p >/dev/null 2>&1 || { printf 'Spaces need the Xcode Command Line Tools: xcode-select --install\n' >&2; exit 1; }
     clang -fobjc-arc -O2 -w -framework Cocoa -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo \
       -framework QuartzCore -framework Carbon -undefined dynamic_lookup "$bin.m" -o "$bin.new"
     mv -f "$bin.new" "$bin"
@@ -244,7 +245,7 @@ Usage: mecua <command>
   update        Update to the latest release
   uninstall     Remove MECUA (Codex is not touched)
   version       Show versions
-  space         A second display for the agent, with a small live preview
+  space         Displays for agents, each with a small live preview
   serve         Run the MCP server (what clients call)
 EOF
 }

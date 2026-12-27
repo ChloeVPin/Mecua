@@ -6,7 +6,7 @@ This folder is what the installer puts in `~/.mecua`.
 | --- | --- |
 | `bin/cua-mcp` | The MCP server your client runs. Finds Codex, loads the Kit, starts the runtime |
 | `bin/mecua` | `doctor`, `update`, `register`, `permissions`, `space`, `uninstall`, `version` |
-| `space/space.m` | The agent's own display and its preview. Built on first use |
+| `space/space.m` | Displays for agents and their previews. Built on first use |
 | `lib/discover.sh` | Finds the Codex runtime, helper and CLI |
 | `lib/agent-guidance.json` | The client-agnostic `js` tool description every agent gets |
 | `kit/` | MECUA Kit, loaded into the runtime after Codex's `cua` |
@@ -79,24 +79,31 @@ app, later requests for the same app at the same risk level are accepted until t
 session ends. The first request always reaches you, a refusal is never remembered,
 and nothing is written to disk.
 
-## The space
+## Spaces
 
 ```
-mecua space start | open APP [FILE] | ask "MESSAGE" | status | stop
+mecua space start [NAME] [--by AGENT]
+mecua space open APP [FILE] [--in NAME]
+mecua space ask "MESSAGE" [--in NAME]
+mecua space status
+mecua space stop [NAME]
 ```
 
-`space/space.m` creates a virtual display with `CGVirtualDisplay`, a private Apple
-API, and shows it in a floating preview. [`references/space.md`](references/space.md)
+`space/space.m` creates virtual displays with `CGVirtualDisplay`, a private Apple
+API, and shows each in a floating preview. One process has all of them, up to six. [`references/space.md`](references/space.md)
 has every command and exit code.
 
 - **The preview is a portal, not a remote control.** Stepping in moves the real
-  pointer to the space, so clicks, typing and menus are the real thing.
-- **The pointer can't get stuck.** It may be in the space only while the user is
-  inside and the preview is large. That is checked several times a second, and a
+  pointer to that display, so clicks, typing and menus are the real thing.
+- **The pointer can't get stuck.** It may be in a space only while the user is
+  inside and its preview is large. That is checked several times a second, and a
   second thread checks it if the program freezes. If the program ends, macOS removes
-  the display. Control-Option-Escape always brings the pointer back.
-- **The space touches the other displays only at a corner,** so the pointer doesn't
-  slide in. It moves when a monitor is added or removed.
+  the displays. Control-Option-Escape always brings the pointer back.
+- **A space touches other displays only at a corner,** so the pointer doesn't slide
+  in. The first hangs off your main display and the rest off each other. They move
+  when a monitor is added or removed, and their windows go along.
+- **Previews stack.** One waiting for the user comes to the front. Previews behind
+  another, tucked or hidden update twice a second instead of fifteen times.
 - **Apps open hidden, move, then show.** Windows they open later are moved as they
   appear, and can be seen on the main display for a moment.
 - **It isn't a sandbox.** Apps, files, sign-ins and the clipboard are the user's.
