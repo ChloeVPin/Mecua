@@ -56,6 +56,7 @@ if [ "${CUA_MCP_SIGNED_PARENT:-}" != 1 ]; then
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Transform } from "node:stream";
 
 // Keys this wrapper owns. The plugin never overrides local paths.
 const OWN = new Set([
@@ -139,7 +140,62 @@ env.NODE_REPL_JS_BANNER = (env.NODE_REPL_JS_BANNER ?? "") +
   "try { await import(\"@mecua/kit\"); } catch (error) { console.error(\"Mecua: kit unavailable:\", error?.message ?? error); }\n";
 
 const flags = ["--require-browser-access", ...(env.MECUA_SANDBOX_FLAG ? [env.MECUA_SANDBOX_FLAG] : [])];
-const child = spawn(process.argv[1], [...flags, ...process.argv.slice(2)], { env, stdio: "inherit" });
+const child = spawn(process.argv[1], [...flags, ...process.argv.slice(2)], { env, stdio: ["pipe", "pipe", "inherit"] });
+
+// The runtime asks for approval on every action and leaves remembering the answer to
+// the client. Codex does that; other clients ask again each time. So when the user
+// allows an app, remember it for this session: same app, same risk, memory only.
+// The first request always reaches the user, and a refusal is never remembered.
+const allowed = new Set();
+const waiting = new Map();
+function approvalKey(message) {
+  const meta = message.params?._meta;
+  const app = meta?.tool_params?.app;
+  if (meta?.connector_id !== "computer-use" || typeof app !== "string" || !app) return null;
+  if (!Array.isArray(meta.persist) || !meta.persist.includes("session")) return null;
+  return JSON.stringify([app, meta.riskLevel ?? null, meta.subtitle ?? null]);
+}
+function parse(line) { try { return JSON.parse(line); } catch { return null; } }
+function eachLine(handle) {
+  let parts = [];
+  return new Transform({
+    transform(chunk, _, done) {
+      let start = 0, end;
+      while ((end = chunk.indexOf(10, start)) !== -1) {
+        const line = Buffer.concat([...parts, chunk.subarray(start, end + 1)]);
+        parts = [];
+        start = end + 1;
+        if (handle(line)) this.push(line);
+      }
+      if (start < chunk.length) parts.push(chunk.subarray(start));
+      done();
+    },
+    flush(done) { if (parts.length) this.push(Buffer.concat(parts)); done(); },
+  });
+}
+const fromRuntime = eachLine((line) => {
+  if (!line.includes("elicitation/create")) return true;
+  const message = parse(line);
+  if (message?.method !== "elicitation/create") return true;
+  const key = approvalKey(message);
+  if (!key) return true;
+  if (!allowed.has(key)) { waiting.set(message.id, key); return true; }
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { action: "accept", content: {} } }) + "\n");
+  return false;
+});
+const fromClient = eachLine((line) => {
+  if (!waiting.size) return true;
+  const message = parse(line);
+  if (message && !message.method && waiting.has(message.id)) {
+    if (message.result?.action === "accept") allowed.add(waiting.get(message.id));
+    waiting.delete(message.id);
+  }
+  return true;
+});
+child.stdin.on("error", () => {});
+process.stdin.pipe(fromClient).pipe(child.stdin);
+child.stdout.pipe(fromRuntime).pipe(process.stdout);
+
 const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of signals) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => { console.error("Mecua: " + error.message); process.exitCode = 1; });
