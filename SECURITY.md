@@ -8,6 +8,10 @@ Mecua lets an agent operate your Mac. Treat it like handing someone your keyboar
   only to **Codex Computer Use**, and only on machines you control.
 - The skill asks agents to confirm purchases, sending, deletion, account changes,
   credential entry and CAPTCHAs. These are instructions, not enforcement.
+- You allow each app once per session. Mecua keeps that in memory only, and asks
+  again if you refused or the risk level changed.
+- The space keeps an agent out of your way, not away from your data. It has the same
+  apps, files, sign-ins and clipboard as the rest of your Mac.
 - Use one agent per desktop. The wrapper has no global lock.
 - Mecua copies no credentials, tokens, sessions or configuration from Codex.
 

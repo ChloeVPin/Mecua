@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **The space.** `mecua space` gives the agent its own display, so it can use apps
+  while you keep your screen, pointer and keyboard. A live preview floats on your
+  screen: drag it anywhere, tuck it into a side, hide it from the menu bar, or step
+  in and use the agent's screen yourself. `mecua space ask` shows you a message there
+  and waits until you are done.
+- **One approval per app.** Outside the Codex app, every single action asked for
+  permission again. Now a yes counts for that app until the session ends.
+- **A new skill.** It walks through a job from choosing where to work to cleaning up,
+  and keeps the details in `references/`, which `mecua register` installs with it.
+
 ## 0.1.3
 
 - **Agent guidance is Mecua's own.** The `js` tool description and server

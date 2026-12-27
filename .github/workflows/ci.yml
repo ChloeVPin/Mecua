@@ -34,6 +34,11 @@ jobs:
           for token in ("::browser-complete", "mention=tab-v1", "mcpapps"):
               assert token not in d, f"Codex app chrome leaked into guidance: {token}"
           PY
+      - name: Skill links resolve
+        run: |
+          cd server
+          for f in $(grep -oE '\]\(references/[a-z-]+\.md\)' SKILL.md | sed 's/](//; s/)//' | sort -u); do test -f "$f"; done
+          for f in references/*.md; do grep -q "($f)" SKILL.md; done
       - name: Versions agree
         run: |
           v=$(cat server/VERSION)
@@ -49,6 +54,8 @@ jobs:
         run: |
           server/bin/mecua version
           server/bin/mecua help
+      - name: The space builds
+        run: server/bin/mecua space | grep -q "space start"
       - name: Doctor fails cleanly without Codex
         run: |
           set +e
