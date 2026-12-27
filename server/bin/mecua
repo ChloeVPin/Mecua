@@ -35,20 +35,27 @@ ok() { printf '  %s✓%s %s\n' "$G" "$N" "$1"; }
 warn() { printf '  %s!%s %s\n' "$Y" "$N" "$1"; [ -z "${2:-}" ] || printf '    %s%s%s\n' "$D" "$2" "$N"; }
 bad() { printf '  %s✗%s %s\n' "$R" "$N" "$1"; [ -z "${2:-}" ] || printf '    %s%s%s\n' "$D" "$2" "$N"; FAILED=1; }
 
+# The skill is SKILL.md and the files in references/.
+skill_same() {
+  cmp -s "$MECUA_ROOT/SKILL.md" "$1/SKILL.md" || return 1
+  for file in "$MECUA_ROOT"/references/*.md; do cmp -s "$file" "$1/references/${file##*/}" || return 1; done
+}
+
 skill_check() {
-  if [ ! -f "$1" ]; then warn "Skill not installed for $2" "Run \`mecua register\`."
-  elif cmp -s "$MECUA_ROOT/SKILL.md" "$1"; then ok "Skill installed for $2"
+  if [ ! -f "$1/SKILL.md" ]; then warn "Skill not installed for $2" "Run \`mecua register\`."
+  elif skill_same "$1"; then ok "Skill installed for $2"
   else warn "Skill for $2 is outdated" "Run \`mecua register\`."; fi
 }
 
 install_skill() {
   target="$1/SKILL.md"
-  mkdir -p "$1"
+  mkdir -p "$1/references"
   if [ -f "$target" ] && ! cmp -s "$MECUA_ROOT/SKILL.md" "$target"; then
     cp "$target" "$target.bak"
     warn "Replaced a different skill for $2" "The old copy is at $target.bak"
   fi
   cp "$MECUA_ROOT/SKILL.md" "$target"
+  cp "$MECUA_ROOT"/references/*.md "$1/references/"
   ok "Installed the skill for $2"
 }
 
@@ -129,13 +136,13 @@ cmd_doctor() {
       clients=1
       if "$CLAUDE_BIN" mcp get mecua 2>/dev/null | grep -q "$SERVER"; then ok "Registered with Claude Code"
       else warn "Not registered with Claude Code" "Run \`mecua register\`."; fi
-      skill_check "$HOME/.claude/skills/mecua/SKILL.md" "Claude Code"
+      skill_check "$HOME/.claude/skills/mecua" "Claude Code"
     fi
     if [ -n "$OPENCODE_BIN" ]; then
       clients=1
       if "$OPENCODE_BIN" mcp list 2>/dev/null | grep -q "mecua"; then ok "Registered with opencode"
       else warn "Not registered with opencode" "Run \`mecua register\`."; fi
-      skill_check "$CONFIG_HOME/opencode/skills/mecua/SKILL.md" "opencode"
+      skill_check "$CONFIG_HOME/opencode/skills/mecua" "opencode"
     fi
     [ "$clients" = 1 ] || warn "No supported client found" "Install Claude Code or opencode, then run \`mecua register\`."
     warn "Permissions can't be read from a script" "Accessibility and Screen Recording must be on for Codex Computer Use. Run \`mecua permissions\` to open them."
@@ -213,6 +220,18 @@ cmd_uninstall() {
   ok "Removed $MECUA_ROOT"
 }
 
+# The space is one source file, built here on first use and again when it changes.
+cmd_space() {
+  bin="$MECUA_ROOT/space/space"
+  if [ ! -x "$bin" ] || [ "$bin.m" -nt "$bin" ]; then
+    xcode-select -p >/dev/null 2>&1 || { printf 'The space needs the Xcode Command Line Tools: xcode-select --install\n' >&2; exit 1; }
+    clang -fobjc-arc -O2 -w -framework Cocoa -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo \
+      -framework QuartzCore -framework Carbon -undefined dynamic_lookup "$bin.m" -o "$bin.new"
+    mv -f "$bin.new" "$bin"
+  fi
+  exec "$bin" "$@"
+}
+
 cmd_help() {
   cat <<EOF
 mecua $VERSION: Codex Computer Use for any MCP agent
@@ -225,6 +244,7 @@ Usage: mecua <command>
   update        Update to the latest release
   uninstall     Remove MECUA (Codex is not touched)
   version       Show versions
+  space         A second display for the agent, with a small live preview
   serve         Run the MCP server (what clients call)
 EOF
 }
@@ -236,6 +256,7 @@ case "${1:-help}" in
   update) cmd_update ;;
   uninstall) shift; cmd_uninstall "$@" ;;
   version|--version|-v) cmd_version ;;
+  space) shift; cmd_space "$@" ;;
   serve) shift; exec "$SERVER" "$@" ;;
   help|--help|-h) cmd_help ;;
   *) printf 'Unknown command: %s\n\n' "$1" >&2; cmd_help >&2; exit 1 ;;

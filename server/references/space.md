@@ -1,0 +1,59 @@
+# The space
+
+A second display that belongs to you. It isn't a virtual machine: the same apps, files and sign-ins are there, and so is the clipboard.
+
+Commands are `~/.mecua/bin/mecua space ...`. The first one builds the space, which needs the Xcode Command Line Tools and takes a few seconds.
+
+| Command | Does | Exit code |
+| --- | --- | --- |
+| `start` | Opens the space and its preview. Prints `open`, or `already open` if there was one | 0 |
+| `open APP [FILE or URL]` | Opens an app there without taking focus. APP is a name, bundle ID or path | 0, or 2 if the app is already open on the user's screen |
+| `ask "MESSAGE"` | Shows the message on the preview and waits. Prints `done`, `not now` or `cancelled` | 0 done, 3 not now, 1 cancelled |
+| `status` | What is going on, as JSON | 0 |
+| `stop` | Closes the space, and returns once it is gone | 0 |
+
+Everything but `start` exits with 1 and says `No space is open` when there is none. After `stop`, that is what you want to see. Any other failure is also 1, with the reason in the output.
+
+## Opening apps
+
+Open the app with `space open` first, and only then with `cua.getApp`. `getApp` alone starts it on the user's screen.
+
+- **Exit code 2** means the user has this app open, with their windows in it. Leave it. Use another app, work on their screen with their agreement, or ask whether you may move it. Only after a yes: `space open APP --take`.
+- **"Open with no window yet"** is normal for apps that start empty. Open one yourself, usually with `await app.pressKey("super+n")`. It goes to the space.
+- New windows of an app you opened there go to the space too. Some show on the user's screen for a moment first.
+- An app there that pushes itself to the front is sent back, so the user keeps their keyboard.
+
+## Handing over
+
+`ask` waits as long as the user needs. Run it in the background, or with the longest timeout you have: if the command is cut off, the message disappears.
+
+Write the message for someone who hasn't been watching. Name the one thing to do and how it ends, in under 45 characters if you can:
+
+- Good: `Sign in to GitHub, then press Done`
+- Too vague: `Need help`
+- Not a hand-over: `Can I send this?` Ask that in chat, or have them press Send themselves in the space.
+
+Then:
+
+| Answer | Do |
+| --- | --- |
+| `done` | Read the state. If the step should have changed something, check that it did |
+| `not now` | Don't ask again. Do what you can without it, and say what is left |
+| `cancelled` | The space or your command was closed. Find out before you go on |
+
+## While the user is inside
+
+They can step in at any time. `status` then shows `"userInside": true`. Don't act until it is `false`: you would both be using the same window. Check it before you continue after a pause, and read the state again, because they may have changed something.
+
+`status` also has `apps` (what lives in the space), `asking` (the message showing, or `null`) and `preview` (`shown`, `tucked` or `hidden`).
+
+## What the user can do
+
+- Hover over the preview for its icons. **Step in** moves their pointer inside. Pushing past an edge or pressing Control-Option-Escape brings it back.
+- They can drag the preview anywhere, or over a side edge to tuck it away. The menu bar icon hides it and brings it back.
+
+## Limits
+
+- The clipboard is shared. Use `app.paste`, which puts back what was there.
+- Other agents share the space too. Close it only if you started it.
+- It relies on a private macOS feature. If `start` fails, work on the user's screen instead and tell them.
