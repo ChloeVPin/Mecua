@@ -16,6 +16,10 @@ Needs macOS on Apple Silicon and the Codex app with Computer Use turned on. The 
 
 ## Spaces
 
+<a href="https://mecua.vercel.app/#film"><img src=".github/assets/spaces.webp" alt="I just want to finish one sentence. My agents can do the rest. Beside it, six live previews of agents at work." width="480"></a>
+
+[Watch the film](https://mecua.vercel.app/#film). Thirty seconds, better with sound.
+
 ```sh
 mecua space start "Fix login bug" --by Claude
 ```
@@ -64,3 +68,5 @@ The skill tells agents to confirm before anything irreversible, stop at permissi
 Independent and unofficial. Not affiliated with or endorsed by OpenAI. Mecua includes no Codex binaries; it runs the copy already installed on your Mac.
 
 MIT · Allo by Josh Puckett · Liquid Glass by Bilal Gürşen
+
+Film music: [Funk Trunk](https://freemusicarchive.org/music/Ketsa/cc-by-free-to-use-for-anything/funk-trunk/) by Ketsa, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), edited
