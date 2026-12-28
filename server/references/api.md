@@ -33,8 +33,13 @@ These show their result by themselves. Use `nodeRepl.write(value)` for other val
 | Paste, then restore the clipboard | `await app.paste("hello")` |
 | Press a key or shortcut | `await app.pressKey("Return")`, `await app.pressKey("super+s")` |
 | Set a field directly | `await app.setValue(12, "hello")` |
+| Use one of the "Secondary Actions" a state lists | `await app.performSecondaryAction(12, "close tab")` |
 | Scroll or drag | `await app.scroll(12, "down", 1)`, `await app.drag([100, 100], [200, 200])` |
 | Type or press in a browser tab | `await tab.typeText(12, "hello")`, `await tab.pressKey(null, "Return")` |
+
+To replace what a field says, use `setValue`. If you type instead, press `BackSpace` between `super+a` and `typeText`: without it a capital first letter sometimes gets lost.
+
+For a drop-down menu, click it, read the state, and click the entry in the next call. The element numbers change when it opens.
 
 In a tab, the first argument is the element, or `null` for whatever has focus. Pasting in a tab does not restore the clipboard.
 

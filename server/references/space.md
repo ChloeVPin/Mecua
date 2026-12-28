@@ -36,9 +36,16 @@ Open the app with `space open` first, and only then with `cua.getApp`. `getApp` 
 
 A browser belongs to the user more than most apps do. While you have it, a link they click in any other app opens in your space, and so do sign-in pages their apps ask for. The preview comes out and tells them, but they still have to go and get it.
 
-- Use a browser the user isn't using. If they have only one, tell them before you open it, and close it as soon as you are done.
-- Open the page you need with `space open Safari "https://example.com" --in NAME`. Check the address before each step: the tab in front may have changed.
-- A page or tab you didn't open is theirs. Don't read on, click or close it. Tell them, and run `stop NAME`: the window moves to their screen, page and all. Leave the browser running.
+- Use a browser the user isn't using. If they have only one, tell them before you open it, and give it back as soon as you are done.
+- Open the page you need with `space open Safari "https://example.com" --in NAME`. The browser may also bring back tabs from last time.
+- The tab in front can change at any moment. Look at the window's name in every state you get back. Keep groups of steps short, and before you send anything, read the whole state with `{ disableDiffing: true }` and act in a call of its own.
+- Pop-ups, new tabs, alerts and file pickers open in the space too. Stay out of full screen: the page goes blank and says "Click to Exit Full Screen". Click it to get back.
+
+**A page or tab you didn't open is the user's.** Reading the state shows you what is in front, so you may see it once. Don't use or repeat what it says, and don't click or close it. Then:
+
+1. If it is a sign-in, or looks like they are waiting for it, stop there. If you are a few steps from done, click your own tab, check what you had filled in, and finish first.
+2. Close your own tabs with `await app.performSecondaryAction(12, "close tab")`, and leave the browser running.
+3. Run `stop NAME`. The window moves to their screen, page and all. Tell them it is there, and what you left undone.
 
 ## Handing over
 

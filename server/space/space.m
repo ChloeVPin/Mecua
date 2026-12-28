@@ -352,7 +352,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     [_root addSubview:_grip];
 
     _hintText = [NSTextField labelWithString:@""]; _hintText.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; _hintText.textColor = NSColor.whiteColor;
-    NSView *pad = [NSView new]; [pad addSubview:_hintText]; _hint = glass(pad, 16); _hint.hidden = YES;
+    _hint = [NSView new]; _hint.wantsLayer = YES; _hint.layer.cornerRadius = 16; _hint.layer.backgroundColor = [NSColor colorWithWhite:0 alpha:.65].CGColor; [_hint addSubview:_hintText]; _hint.hidden = YES;
     _hint.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin;
     [_picture addSubview:_hint];
 
@@ -399,7 +399,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 - (void)say:(NSString *)text for:(double)seconds {
     int me = ++_said; _hint.hidden = !text; if (!text) return;
     _hintText.stringValue = text; [_hintText sizeToFit]; _hintText.frameOrigin = NSMakePoint(14, 8); CGFloat w = _hintText.frame.size.width + 28;
-    _hint.frame = NSMakeRect(round((_picture.bounds.size.width - w) / 2), 28, w, 32); _hint.alphaValue = 1;
+    _hint.frame = NSMakeRect(round((_picture.bounds.size.width - w) / 2), 38, w, 32); _hint.alphaValue = 1;
     after(seconds, ^{ if (me != self->_said) return; [NSAnimationContext runAnimationGroup:^(NSAnimationContext *c) { c.duration = .4; self->_hint.animator.alphaValue = 0; } completionHandler:^{ if (me == self->_said) self->_hint.hidden = YES; }]; });
 }
 - (BOOL)settling { return CACurrentMediaTime() - _came < 2; }
