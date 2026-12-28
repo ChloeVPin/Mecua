@@ -165,7 +165,7 @@ function eachLine(handle) {
         const line = Buffer.concat([...parts, chunk.subarray(start, end + 1)]);
         parts = [];
         start = end + 1;
-        if (handle(line)) this.push(line);
+        const pass = handle(line); if (pass) this.push(pass === true ? line : pass);
       }
       if (start < chunk.length) parts.push(chunk.subarray(start));
       done();
@@ -179,7 +179,11 @@ const fromRuntime = eachLine((line) => {
   if (message?.method !== "elicitation/create") return true;
   const key = approvalKey(message);
   if (!key) return true;
-  if (!allowed.has(key)) { waiting.set(message.id, key); return true; }
+  if (!allowed.has(key)) {
+    waiting.set(message.id, key);
+    message.params.message += " Mecua remembers a yes for this app until you quit or restart your agent.";
+    return JSON.stringify(message) + "\n";
+  }
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { action: "accept", content: {} } }) + "\n");
   return false;
 });
@@ -187,7 +191,7 @@ const fromClient = eachLine((line) => {
   if (!waiting.size) return true;
   const message = parse(line);
   if (message && !message.method && waiting.has(message.id)) {
-    if (message.result?.action === "accept") allowed.add(waiting.get(message.id));
+    if (message.result?.action === "accept") allowed.add(waiting.get(message.id)); else allowed.delete(waiting.get(message.id));
     waiting.delete(message.id);
   }
   return true;
@@ -198,8 +202,10 @@ child.stdout.pipe(fromRuntime).pipe(process.stdout);
 
 const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of signals) process.on(signal, () => child.kill(signal));
-child.on("error", (error) => { console.error("Mecua: " + error.message); process.exitCode = 1; });
+// Reading from the client would keep this process alive, and the client waiting, after the runtime is gone.
+child.on("error", (error) => { console.error("Mecua: " + error.message); process.exitCode = 1; process.stdin.destroy(); });
 child.on("exit", (code, signal) => {
+  process.stdin.destroy();
   for (const name of signals) process.removeAllListeners(name);
   if (signal) process.kill(process.pid, signal);
   else process.exitCode = code ?? 1;

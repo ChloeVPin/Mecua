@@ -27,7 +27,7 @@ A **space** is a display only you use. The user keeps working and sees yours in 
 
 **Always label it.** The name is the task in two to four words, and `--by` is the app you run in, such as Claude, Codex or opencode. The preview then says `Claude · Fix login bug`, which is how the user tells several agents apart. Give the same name to every later command. Leave out anything private: the label is on their screen.
 
-`start` prints `open` when it made a new space, and `already open` when there was one. `already open` on a name you haven't used means another agent has it, so pick a different name. When you made it, tell the user in one sentence that they can watch in the preview, step in with its **Step in** button, and press Control-Option-Escape to come back.
+`start` prints `open` when it made a new space, with a note to pass on if the user has to turn something on first, and `already open` when there was one. `already open` on a name you haven't used means another agent has it, so pick a different name. When you made it, tell the user in one sentence that they can watch in the preview, step in with its **Step in** button, and press Control-Option-Escape to come back.
 
 Then continue below exactly as you would anywhere else.
 
@@ -45,7 +45,7 @@ Other entry points: `await cua.getState()` when you don't know what is open, `cu
 
 The call returns the runtime's own documentation and the app's current state. Read both. Where they disagree with this skill about an API, they are right.
 
-The user is asked to allow each app. Mecua remembers a yes for that app until the session ends. If they decline, stop using that app, and don't reach it another way.
+The user is asked to allow each app. Mecua remembers a yes for that app until they quit or restart your client. If they decline, stop using that app, and don't reach it another way.
 
 ## 3. Work in a loop
 

@@ -75,9 +75,9 @@ tells the agent to stop and say so.
 
 The runtime asks on every action and expects the client to remember the answer, as
 the Codex app does. Other clients don't, so the launcher does it: once you allow an
-app, later requests for the same app at the same risk level are accepted until the
-session ends. The first request always reaches you, a refusal is never remembered,
-and nothing is written to disk.
+app, later requests for the same app at the same risk level are accepted until you
+quit or restart your agent, also in a new chat. The prompt says so. The first request
+always reaches you, a refusal is never remembered, and nothing is written to disk.
 
 ## Spaces
 
@@ -98,11 +98,16 @@ has every command and exit code.
 - **The pointer can't get stuck.** It may be in a space only while the user is
   inside and its preview is large. That is checked several times a second, and a
   second thread checks it if the program freezes. If the program ends, macOS removes
-  the displays. Control-Option-Escape always brings the pointer back.
+  the displays. Control-Option-Escape brings the pointer back at any time, and so does
+  the menu bar icon if another app has taken that shortcut.
 - **A space touches other displays only at a corner,** so the pointer doesn't slide
   in. The first hangs off your main display and the rest off each other. They move
   when a monitor is added or removed, and their windows go along. A closed space
   leaves its display for the next one, so closing it doesn't move the others.
+- **Displays are reused, because they are expensive.** Whenever a display appears,
+  moves or goes, macOS keeps every core busy for a second or more. So after the last
+  space closes, its display stays for at least ten minutes and goes once you have
+  stepped away. The menu bar icon stays with it, and **Quit** there removes it now.
 - **Previews stack.** One waiting for the user comes to the front. Previews behind
   another, tucked or hidden update twice a second instead of fifteen times.
 - **Apps open hidden, move, then show.** Windows they open later are moved as they

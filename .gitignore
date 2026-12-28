@@ -22,3 +22,4 @@ server/runtime
 
 # Built on first use by `mecua space`
 server/space/space
+server/space/space.new.*

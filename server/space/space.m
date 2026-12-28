@@ -123,7 +123,7 @@ static NSImage *symbol(NSString *name, NSString *label, CGFloat size) {
     NSPoint p = NSEvent.mouseLocation; if (_dragging || hypot(p.x - _down.x, p.y - _down.y) < 4) return;
     _dragging = YES; self.onDrag(_down, YES);
     __weak Root *me = self;
-    _follow = [NSTimer timerWithTimeInterval:1 / 120. repeats:YES block:^(NSTimer *t) { if (NSEvent.pressedMouseButtons & 1) me.onDrag(NSEvent.mouseLocation, NO); else [me finish]; }];
+    _follow = [NSTimer timerWithTimeInterval:1 / 120. repeats:YES block:^(NSTimer *t) { Root *r = me; if (!r) [t invalidate]; else if (NSEvent.pressedMouseButtons & 1) r.onDrag(NSEvent.mouseLocation, NO); else [r finish]; }];
     [NSRunLoop.mainRunLoop addTimer:_follow forMode:NSRunLoopCommonModes];
 }
 - (void)mouseUp:(NSEvent *)e { if (_dragging) [self finish]; else self.onClick(); }
@@ -150,6 +150,8 @@ static void warp(CGPoint p) { CGWarpMouseCursorPosition(p); CGAssociateMouseAndM
 static const unsigned kVendor = 0x3456, kProduct = 0x5ACE;
 static BOOL isSpace(CGDirectDisplayID d) { return CGDisplayVendorNumber(d) == kVendor && CGDisplayModelNumber(d) == kProduct; }
 static _Atomic double gBeat;
+static struct stat gSelf; // the program file, as it was when this one started
+static const double kRest = 600;
 static BOOL pointerInSpace(void) {
     CGDirectDisplayID ids[16]; uint32_t n = 0; CGGetDisplaysWithPoint(cursor(), 16, ids, &n);
     for (int i = 0; i < (int)n; i++) if (isSpace(ids[i])) return YES; return NO;
@@ -160,6 +162,7 @@ static void bringBack(void) {
         CGRect r = CGRectInset(CGDisplayBounds(ids[i]), 3, 3); CGPoint q = CGPointMake(MIN(MAX(p.x, CGRectGetMinX(r)), CGRectGetMaxX(r)), MIN(MAX(p.y, CGRectGetMinY(r)), CGRectGetMaxY(r)));
         CGFloat d = hypot(p.x - q.x, p.y - q.y); if (d < least) { least = d; to = q; }
     }
+    if (least == CGFLOAT_MAX) return; // no real display on, so there is nowhere better
     // Slipped in through the corner: put it back there. Otherwise the middle of the main display, where it is easy to find.
     CGRect m = CGDisplayBounds(CGMainDisplayID());
     warp(pointerInSpace() && least < 40 ? to : CGPointMake(CGRectGetMidX(m), CGRectGetMidY(m)));
@@ -203,6 +206,7 @@ static NSArray *windowsOf(pid_t pid) {
 - (instancetype)initWithName:(NSString *)name by:(NSString *)by;
 - (void)openDisplay:(int)serial then:(void (^)(BOOL ok))then;
 - (void)startCapture:(int)tries;
+@property(readonly) BOOL live;                          // the preview shows what is there now
 - (void)takeOver:(Space *)old;                          // its display, once it is shut
 - (void)shut;
 - (void)style;
@@ -251,6 +255,7 @@ static NSArray *windowsOf(pid_t pid) {
 - (void)stepOut:(CGPoint *)to restore:(BOOL)restore;
 - (void)toggle;
 - (void)letGo;
+- (void)giveBack;
 - (void)styleStatus;
 - (void)fill:(NSMenu *)m for:(Space *)s;
 - (void)stopAll;
@@ -271,7 +276,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 @implementation Space {
     CGVirtualDisplay *_vd; NSString *_by; SCStream *_stream; dispatch_queue_t _frames; int _fps, _placed;
-    NSView *_picture, *_bar, *_controls, *_tag, *_fanView, *_grip, *_hint; Glyph *_tuck, *_fan; NSTextField *_message, *_hintText; BOOL _controlled; int _said; double _came;
+    NSView *_picture, *_bar, *_controls, *_tag, *_fanView, *_grip, *_hint; Glyph *_tuck, *_fan; NSTextField *_message, *_hintText; BOOL _controlled; int _said; double _came; BOOL _seeking;
 }
 
 - (instancetype)initWithName:(NSString *)name by:(NSString *)by {
@@ -410,16 +415,20 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     c.minimumFrameInterval = CMTimeMake(1, _fps); return c;
 }
 - (void)pace:(int)fps { if (fps == _fps) return; _fps = fps; [_stream updateConfiguration:[self config] completionHandler:nil]; }
-- (void)startCapture:(int)tries {
+- (void)startCapture:(int)tries { if (_seeking || _stream) return; _seeking = YES; [self seek:tries]; }
+// Sleep, a lock or macOS itself can end a capture. Keep trying for as long as the space is open.
+- (void)lost:(NSString *)why { fprintf(stderr, "no preview: %s\n", why.UTF8String ?: "display not found"); _stream = nil; if (CGPreflightScreenCaptureAccess()) after(3, ^{ [self startCapture:2]; }); }
+- (BOOL)live { return _stream != nil; }
+- (void)seek:(int)tries {
     if (!_frames) _frames = dispatch_queue_create("mecua.space.frames", DISPATCH_QUEUE_SERIAL);
     [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *err) { dispatch_async(dispatch_get_main_queue(), ^{
-        if (!self->_panel || ![gHub.spaces containsObject:self]) return;
+        if (!self->_panel || ![gHub.spaces containsObject:self]) { self->_seeking = NO; return; }
         SCDisplay *mine; for (SCDisplay *d in content.displays) if (d.displayID == self->_display) mine = d;
-        if (!mine && tries) { after(.3, ^{ [self startCapture:tries - 1]; }); return; }
-        if (!mine) { fprintf(stderr, "no preview: %s\n", err.localizedDescription.UTF8String ?: "display not found"); return; }
+        if (!mine && tries) { after(.3, ^{ [self seek:tries - 1]; }); return; }
+        self->_seeking = NO; if (!mine) { [self lost:err.localizedDescription]; return; }
         self->_stream = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:mine excludingWindows:@[]] configuration:[self config] delegate:self];
         [self->_stream addStreamOutput:self type:SCStreamOutputTypeScreen sampleHandlerQueue:self->_frames error:nil];
-        [self->_stream startCaptureWithCompletionHandler:^(NSError *e) { if (e) fprintf(stderr, "no preview: %s\n", e.localizedDescription.UTF8String); }];
+        SCStream *mineNow = self->_stream; [mineNow startCaptureWithCompletionHandler:^(NSError *e) { if (e) dispatch_async(dispatch_get_main_queue(), ^{ if (self->_stream == mineNow) [self lost:e.localizedDescription]; }); }];
     }); }];
 }
 - (void)stream:(SCStream *)s didOutputSampleBuffer:(CMSampleBufferRef)b ofType:(SCStreamOutputType)t {
@@ -427,7 +436,11 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     id surface = (__bridge id)CVPixelBufferGetIOSurface(img); if (!surface) return;
     dispatch_async(dispatch_get_main_queue(), ^{ [CATransaction begin]; [CATransaction setDisableActions:YES]; self->_picture.layer.contents = surface; [CATransaction commit]; });
 }
-- (void)stream:(SCStream *)s didStopWithError:(NSError *)e { fprintf(stderr, "preview stopped: %s\n", e.localizedDescription.UTF8String); }
+- (void)stream:(SCStream *)s didStopWithError:(NSError *)e { dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_stream != s) return;
+    if (e.code != SCStreamErrorUserStopped) { [self lost:e.localizedDescription]; return; }
+    self->_stream = nil; self->_picture.layer.contents = nil; [self say:@"Preview stopped. Step in to restart it" for:8]; // the user did that, so it stays off
+}); }
 
 #pragma mark Apps
 
@@ -441,7 +454,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 - (void)unhide:(pid_t)pid { AXUIElementRef a = AXUIElementCreateApplication(pid); AXUIElementSetAttributeValue(a, kAXHiddenAttribute, kCFBooleanFalse); CFRelease(a); }
 
-- (void)adopt:(NSRunningApplication *)app tries:(int)tries then:(Reply)reply {
+- (void)adopt:(NSRunningApplication *)app tries:(int)tries since:(double)since then:(Reply)reply {
     NSNumber *pid = @(app.processIdentifier); Space *old = [gHub home:pid.intValue]; _came = CACurrentMediaTime();
     if (old && old != self) [old forget:pid];
     if (!_apps[pid]) {
@@ -452,12 +465,12 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
         CFRelease(a);
     }
     if (_apps[pid] && [self place:pid.intValue] > 0) {
-        [self unhide:pid.intValue];
+        [self unhide:pid.intValue]; if (app.active) [gHub giveBack]; // it was the user's until now
         BOOL browser = [[NSWorkspace.sharedWorkspace URLsForApplicationsToOpenURL:[NSURL URLWithString:@"https://localhost"]] containsObject:app.bundleURL];
         reply([NSString stringWithFormat:@"%@ is in the space (pid %@)%@", app.localizedName, pid, browser ? @". Links the user opens can land here too. A page you didn't open is theirs: leave it alone, and tell them" : @""], 0); return;
     }
-    if (tries <= 0) { [self unhide:pid.intValue]; reply([NSString stringWithFormat:@"%@ is open with no window yet. Its windows will go to the space.", app.localizedName], _apps[pid] ? 0 : 1); return; }
-    after(.02, ^{ [self adopt:app tries:tries - 1 then:reply]; });
+    if (tries <= 0 || CACurrentMediaTime() - since > 8) { [self unhide:pid.intValue]; reply([NSString stringWithFormat:@"%@ is open with no window yet. Its windows will go to the space.", app.localizedName], _apps[pid] ? 0 : 1); return; }
+    after(.02, ^{ [self adopt:app tries:tries - 1 since:since then:reply]; });
 }
 
 - (void)open:(NSString *)name items:(NSArray<NSString *> *)items take:(BOOL)take reply:(Reply)reply {
@@ -476,9 +489,14 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
         }
     NSWorkspaceOpenConfiguration *c = [NSWorkspaceOpenConfiguration configuration]; c.activates = NO; c.addsToRecentItems = NO; c.hides = YES; // hidden until its windows are in place
     void (^opened)(NSRunningApplication *, NSError *) = ^(NSRunningApplication *app, NSError *e) {
-        dispatch_async(dispatch_get_main_queue(), ^{ if (app) [self adopt:app tries:100 then:reply]; else reply(e.localizedDescription, 1); });
+        dispatch_async(dispatch_get_main_queue(), ^{ if (app) [self adopt:app tries:100 since:CACurrentMediaTime() then:reply]; else reply(e.localizedDescription, 1); });
     };
-    NSMutableArray *urls = [NSMutableArray new]; for (NSString *i in items) [urls addObject:[i containsString:@"://"] ? [NSURL URLWithString:i] : [NSURL fileURLWithPath:i]];
+    NSMutableArray *urls = [NSMutableArray new];
+    for (NSString *i in items) {
+        NSURL *u = [i containsString:@"://"] ? [NSURL URLWithString:i] : i.length ? [NSURL fileURLWithPath:i] : nil;
+        if (!u) { reply([NSString stringWithFormat:@"Not a file or a valid address: %@", i], 1); return; }
+        [urls addObject:u];
+    }
     if (urls.count) [ws openURLs:urls withApplicationAtURL:url configuration:c completionHandler:opened];
     else [ws openApplicationAtURL:url configuration:c completionHandler:opened];
 }
@@ -579,7 +597,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     for (Space *s in cards) s.deck = self;
     [_cards insertObjects:cards atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(front ? 0 : _cards.count, cards.count)]]; [self askFirst];
 }
-- (void)bring:(Space *)s { if (s == self.front) return; [_cards removeObject:s]; [_cards insertObject:s atIndex:0]; [s.panel orderFrontRegardless]; }
+- (void)bring:(Space *)s { if (s == self.front || ![_cards containsObject:s]) return; [_cards removeObject:s]; [_cards insertObject:s atIndex:0]; [s.panel orderFrontRegardless]; }
 // Whoever waits for the user comes first, unless the user is busy with the one in front.
 - (void)askFirst {
     if (self.front.ask || self.front.grown) return;
@@ -688,7 +706,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 @implementation Hub {
     NSStatusItem *_status; NSUserDefaults *_saved; int _opening, _hints, _bounces; NSDate *_bounceStart;
     NSMutableArray<Space *> *_chain;                      // who has each display, or had it last, in the order they hang together
-    NSString *_parkedBy; NSMutableArray<dispatch_block_t> *_parked; BOOL _parking, _held; CGPoint _origin, _within;
+    double _restingSince; NSString *_parkedBy; NSMutableArray<dispatch_block_t> *_parked; BOOL _parking, _held; CGPoint _origin, _within;
     id _moves; CGFloat _push; NSDate *_entered; dispatch_source_t _guard; Space *_last;
     NSRunningApplication *_userApp;                      // whatever the user was last in, outside the spaces
 }
@@ -707,7 +725,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     [self startGuard]; serve();
     after(10, ^{ [self leaveIfEmpty]; });
 }
-- (void)leaveIfEmpty { if (_spaces.count || _opening) return; stopServing(); after(.1, ^{ [NSApp terminate:nil]; }); }
+- (void)leaveIfEmpty { if (_spaces.count || _opening || _chain.count) return; stopServing(); after(.1, ^{ [NSApp terminate:nil]; }); }
 
 - (Space *)named:(NSString *)name { for (Space *s in _spaces) if ([s.name caseInsensitiveCompare:name] == NSOrderedSame) return s; return nil; }
 - (Space *)home:(pid_t)pid { for (Space *s in _spaces) if (s.apps[@(pid)]) return s; return nil; }
@@ -716,11 +734,12 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 - (void)start:(NSString *)name by:(NSString *)by reply:(Reply)reply {
     if ([self named:name]) { reply(@"already open", 0); return; }
-    if (_spaces.count + _opening >= kMost) { reply([NSString stringWithFormat:@"%d spaces are open, which is the most. Close one first.", kMost], 1); return; }
     if (_opening) { after(.1, ^{ [self start:name by:by reply:reply]; }); return; } // one at a time
+    if (_spaces.count >= kMost) { reply([NSString stringWithFormat:@"%d spaces are open, which is the most. Close one first.", kMost], 1); return; }
     Space *s = [[Space alloc] initWithName:name by:by]; void (^ready)(void) = ^{
+        if (![self->_spaces containsObject:s]) { reply(@"It was closed again before it was ready", 1); [self leaveIfEmpty]; return; }
         if (![self->_saved boolForKey:@"apart"] && self->_decks.count) { [self->_decks[0] add:@[s] inFront:NO]; [self->_decks[0] layout:YES]; } else [[self newDeck:s at:[self freeSlot]] layout:YES];
-        [s startCapture:8]; [self styleStatus]; reply(@"open", 0);
+        [s startCapture:8]; [self styleStatus]; reply(CGPreflightScreenCaptureAccess() ? @"open" : @"open, but its preview stays empty until the user turns on Screen Recording for the app that started this", 0);
     };
     for (Space *old in _chain) if (![_spaces containsObject:old]) { [s takeOver:old]; _chain[[_chain indexOfObject:old]] = s; [_spaces addObject:s]; ready(); return; }
     _opening++; [self hold]; [self open:s tries:8 then:^(BOOL ok) {
@@ -745,8 +764,15 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     Deck *d = s.deck; [_spaces removeObject:s]; [d.cards removeObject:s]; if (_last == s) _last = nil;
     if (!d.cards.count) [_decks removeObject:d]; else { if (d.cards.count == 1) [d fold]; [d askFirst]; [d layout:YES]; }
     NSArray *pids = s.apps.allKeys; [s shut]; [self styleStatus];
-    if (!_spaces.count && !_opening) { stopServing(); then(); after(.1, ^{ [NSApp terminate:nil]; }); return; }
-    [self clear:pids]; then();
+    _restingSince = CACurrentMediaTime(); [self clear:pids]; then();
+}
+// Every display that comes, goes or moves keeps all of the Mac's cores busy for a second or more: macOS works out its
+// colours. So after the last space closes the displays stay for the next one, and go once the user is away.
+- (void)rest {
+    if (_spaces.count || _opening || !_chain.count) return;
+    struct stat now; BOOL replaced = stat(NSBundle.mainBundle.executablePath.fileSystemRepresentation, &now) || now.st_ino != gSelf.st_ino || now.st_mtime != gSelf.st_mtime;
+    BOOL away = CACurrentMediaTime() - _restingSince > kRest && CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateHIDSystemState, kCGAnyInputEventType) > 30;
+    if (replaced || away) [self stopAll];
 }
 // Nothing stays, or opens later, on a display that nobody can see. It goes to the user's screen.
 - (void)clear:(NSArray<NSNumber *> *)also {
@@ -758,7 +784,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     }
     for (NSNumber *p in pids) for (id w in windowsOf(p.intValue)) {
         CGRect f; if (!windowFrame((__bridge AXUIElementRef)w, &f)) continue;
-        for (Space *s in empty) if (CGRectContainsPoint(s.rect, middle(f))) { putWindow((__bridge AXUIElementRef)w, f, CGDisplayBounds(CGMainDisplayID()), n++); break; }
+        for (Space *s in empty) if (CGRectContainsPoint(s.rect, middle(f))) { AXUIElementSetAttributeValue((__bridge AXUIElementRef)w, CFSTR("AXFullScreen"), kCFBooleanFalse); putWindow((__bridge AXUIElementRef)w, f, CGDisplayBounds(CGMainDisplayID()), n++); break; }
     }
 }
 - (void)stopAll { [self stepOut:NULL restore:YES]; for (Space *s in _spaces) { [s cancelAsk]; [s.panel orderOut:nil]; } stopServing(); after(.1, ^{ [NSApp terminate:nil]; }); }
@@ -815,7 +841,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     for (NSUInteger i = 0; i < want.count; i++) if (!CGPointEqualToPoint(CGDisplayBounds(_chain[i].display).origin, NSPointToCGPoint(want[i].rectValue.origin))) held = NO;
     if (!held && tries && CGBeginDisplayConfiguration(&c) == 0) {
         for (NSUInteger i = 0; i < want.count; i++) CGConfigureDisplayOrigin(c, _chain[i].display, want[i].rectValue.origin.x, want[i].rectValue.origin.y);
-        CGCompleteDisplayConfiguration(c, kCGConfigureForAppOnly);
+        CGCompleteDisplayConfiguration(c, kCGConfigureForSession); // remembered until logout, so next time it comes up in place
     }
     if (!held && tries) { after(.1, ^{ [self parkAgain:tries - 1]; }); return; }
     if (!held) fprintf(stderr, "macOS put a space somewhere else\n");
@@ -868,7 +894,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 }
 - (void)menuNeedsUpdate:(NSMenu *)m {
     if (_spaces.count == 1) { [self fill:m for:_spaces[0]]; return; }
-    [m removeAllItems]; BOOL hidden = NO, shown = NO; for (Deck *d in _decks) if (d.preview == Hidden) hidden = YES; else shown = YES;
+    [m removeAllItems]; if (!_spaces.count) { [m addItemWithTitle:@"No space is open" action:nil keyEquivalent:@""]; [self item:@"Quit" icon:@"xmark" to:m key:nil do:^{ [self stopAll]; }]; return; }
+    BOOL hidden = NO, shown = NO; for (Deck *d in _decks) if (d.preview == Hidden) hidden = YES; else shown = YES;
     for (Space *s in _spaces) {
         NSMenuItem *i = [m addItemWithTitle:s.label ?: s.name action:nil keyEquivalent:@""]; i.submenu = [NSMenu new]; [self fill:i.submenu for:s];
         i.image = [NSImage imageWithSystemSymbolName:s.ask ? @"exclamationmark.bubble.fill" : @"pip" accessibilityDescription:s.ask ? @"Needs you" : nil];
@@ -885,16 +912,17 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 }
 - (void)fill:(NSMenu *)m for:(Space *)s {
     [m removeAllItems]; Deck *d = s.deck; BOOL alone = _spaces.count == 1, card = m == s.root.menu;
+    dispatch_block_t (^open)(dispatch_block_t) = ^(dispatch_block_t b) { return ^{ if ([self->_spaces containsObject:s]) b(); }; }; // it may close while the menu is up
     if (s.askText) { [m addItemWithTitle:s.askText action:nil keyEquivalent:@""]; [m addItem:NSMenuItem.separatorItem]; }
-    [self item:@"Step In" icon:@"cursorarrow.rays" to:m key:alone ? @" " : nil do:^{ [self stepInto:s]; }];
+    [self item:@"Step In" icon:@"cursorarrow.rays" to:m key:alone ? @" " : nil do:open(^{ [self stepInto:s]; })];
     if (alone || card) [self item:@"Bring Pointer Back" icon:@"cursorarrow" to:m key:@"\e" do:^{ [self letGo]; }];
-    if (d.preview != Shown) [self item:@"Show Preview" icon:@"pip" to:m key:nil do:^{ [d bring:s]; [d show]; }];
-    if (d.preview != Tucked) [self item:@"Tuck into Edge" icon:@"arrow.right.to.line" to:m key:nil do:^{ [d tuck]; }];
-    if (d.preview != Hidden) [self item:@"Hide Preview" icon:@"eye.slash" to:m key:nil do:^{ [d hide]; }];
+    if (d.preview != Shown) [self item:@"Show Preview" icon:@"pip" to:m key:nil do:open(^{ [d bring:s]; [d show]; })];
+    if (d.preview != Tucked) [self item:@"Tuck into Edge" icon:@"arrow.right.to.line" to:m key:nil do:open(^{ [d tuck]; })];
+    if (d.preview != Hidden) [self item:@"Hide Preview" icon:@"eye.slash" to:m key:nil do:open(^{ [d hide]; })];
     if (d.cards.count > 1) {
         [m addItem:NSMenuItem.separatorItem];
-        [self item:@"Fan Out" icon:@"rectangle.split.3x1" to:m key:nil do:^{ [d fanOut]; }];
-        [self item:@"Take Out of Stack" icon:@"square.on.square.dashed" to:m key:nil do:^{ [s.panel setFrameOrigin:d.front.panel.frame.origin]; Deck *own = [d pull:s]; own.spot = [self freeSlot]; [own layout:YES]; }];
+        [self item:@"Fan Out" icon:@"rectangle.split.3x1" to:m key:nil do:open(^{ [d fanOut]; })];
+        [self item:@"Take Out of Stack" icon:@"square.on.square.dashed" to:m key:nil do:open(^{ [s.panel setFrameOrigin:d.front.panel.frame.origin]; Deck *own = [d pull:s]; own.spot = [self freeSlot]; [own layout:YES]; })];
     }
     if (card && !alone) { [m addItem:NSMenuItem.separatorItem]; [self arrange:m]; }
     [m addItem:NSMenuItem.separatorItem]; [self item:@"Close Space" icon:@"xmark" to:m key:nil do:^{ [self close:s then:^{}]; }];
@@ -908,7 +936,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     gBeat = CACurrentMediaTime();
     _guard = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(_guard, DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC, 30 * NSEC_PER_MSEC);
-    dispatch_source_set_event_handler(_guard, ^{ gBeat = CACurrentMediaTime(); [self check]; for (Deck *d in self->_decks) [d tick]; static int n; if (++n % 3 == 0) [self clear:@[]]; });
+    dispatch_source_set_event_handler(_guard, ^{ gBeat = CACurrentMediaTime(); [self check]; for (Deck *d in self->_decks) [d tick]; static int n; if (++n % 3 == 0) { [self clear:@[]]; [self rest]; } });
     dispatch_resume(_guard);
     // If this app itself freezes, a second thread still brings the pointer back.
     [NSThread detachNewThreadWithBlock:^{ for (;;) { usleep(300000); if (CACurrentMediaTime() - gBeat > 1.5 && pointerInSpace()) bringBack(); } }];
@@ -923,7 +951,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 - (void)toggle { if (_inside) { [self letGo]; return; } Space *s = _last ?: _decks.firstObject.front; for (Space *x in _spaces) if (x.ask) { s = x; break; } [self stepInto:s]; }
 
 - (void)stepInto:(Space *)s {
-    if (_inside || !s) return; if (_parking) { [self park:^{ [self stepInto:s]; }]; return; }
+    if (_inside || ![_spaces containsObject:s]) return; if (_parking) { [self park:^{ [self stepInto:s]; }]; return; }
+    if (!s.live) { [s startCapture:8]; [s say:@"No picture yet. Try again in a moment" for:4]; return; } // never into a screen nobody can see
     Deck *d = s.deck; [d fold]; [d bring:s]; _inside = _last = s; s.grown = YES; _push = 0; _entered = [NSDate date];
     NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
     if (front && ![self home:front.processIdentifier]) _userApp = front;
@@ -961,6 +990,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 - (void)giveBack { [self giveBack:4]; }
 - (void)giveBack:(int)tries {
     NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication, *u = _userApp;
+    if (u && [self home:u.processIdentifier]) u = _userApp = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.finder"].firstObject; // theirs has moved to a space
     if (_inside || !u || u.terminated || [front isEqual:u]) return;
     [u activateWithOptions:0];
     AXUIElementRef a = AXUIElementCreateApplication(u.processIdentifier); AXUIElementSetAttributeValue(a, kAXFrontmostAttribute, kCFBooleanTrue); CFRelease(a);
@@ -986,6 +1016,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 // Returns what to do if whoever asked goes away before the answer.
 - (dispatch_block_t)handle:(NSDictionary *)r reply:(Reply)reply {
     NSString *c = r[@"cmd"], *in = r[@"in"] ?: @"Space"; NSArray<NSString *> *a = r[@"args"] ?: @[];
+    if (!_spaces.count && ![c isEqual:@"start"]) { reply(@"No space is open. Run: space start", 1); return nil; }
     if ([c isEqual:@"start"]) { [self start:in by:r[@"by"] reply:reply]; return nil; }
     if ([c isEqual:@"status"]) {
         NSMutableArray *all = [NSMutableArray new];
@@ -1025,14 +1056,17 @@ static void serve(void) {
     dispatch_async(dispatch_get_global_queue(0, 0), ^{ for (;;) {
         int c = accept(s, NULL, NULL); if (c < 0) { if (errno == EBADF || errno == ECONNABORTED || errno == EINVAL) return; continue; } int one = 1; setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            char buf[8192]; ssize_t n = read(c, buf, sizeof buf); if (n <= 0) { close(c); return; }
-            NSDictionary *request = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buf length:n] options:0 error:nil];
+            char buf[8192]; ssize_t n; NSMutableData *in = [NSMutableData new]; // one line of JSON
+            do { if ((n = read(c, buf, sizeof buf)) <= 0 || in.length > 1 << 20) { close(c); return; } [in appendBytes:buf length:n]; } while (buf[n - 1] != '\n');
+            NSDictionary *request = [NSJSONSerialization JSONObjectWithData:in options:0 error:nil];
             if (![request isKindOfClass:NSDictionary.class]) { close(c); return; }
             __block BOOL answered = NO; __block dispatch_block_t dropped = nil;
-            dispatch_async(dispatch_get_main_queue(), ^{ dropped = [gHub handle:request reply:^(NSString *t, int code) { answered = YES; dprintf(c, "%d%s\n", code, t.UTF8String); shutdown(c, SHUT_RDWR); }]; });
+            // A late answer must not reach whoever has this connection's number next.
+            Reply reply = ^(NSString *t, int code) { if (answered) return; answered = YES; dprintf(c, "%d%s\n", code, t.UTF8String); shutdown(c, SHUT_RDWR); };
+            dispatch_async(dispatch_get_main_queue(), ^{ @try { dropped = [gHub handle:request reply:reply]; } @catch (NSException *e) { fprintf(stderr, "%s\n", e.reason.UTF8String); reply(@"That didn't work", 1); } });
             // If the agent goes away while it waits, take its question down.
             while (read(c, buf, sizeof buf) > 0) {}
-            dispatch_async(dispatch_get_main_queue(), ^{ if (!answered && dropped) dropped(); close(c); });
+            dispatch_async(dispatch_get_main_queue(), ^{ if (!answered && dropped) dropped(); answered = YES; close(c); });
         });
     } });
 }
@@ -1041,10 +1075,10 @@ static int run(void) {
     // One hub at a time. The lock goes when the process does, however it ends.
     gLock = open([NSTemporaryDirectory() stringByAppendingPathComponent:@"mecua-space.lock"].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (flock(gLock, LOCK_EX | LOCK_NB)) return 0;
-    ftruncate(STDERR_FILENO, 0); // the log starts over with each hub
+    stat(NSBundle.mainBundle.executablePath.fileSystemRepresentation, &gSelf); ftruncate(STDERR_FILENO, 0); // the log starts over with each hub
     [NSApplication sharedApplication]; NSApp.activationPolicy = NSApplicationActivationPolicyAccessory;
     gHub = [Hub new]; NSApp.delegate = gHub;
-    static dispatch_source_t t[3]; int sig[] = {SIGTERM, SIGINT, SIGHUP};
+    signal(SIGPIPE, SIG_IGN); static dispatch_source_t t[3]; int sig[] = {SIGTERM, SIGINT, SIGHUP};
     for (int i = 0; i < 3; i++) { signal(sig[i], SIG_IGN); t[i] = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, sig[i], 0, dispatch_get_main_queue()); dispatch_source_set_event_handler(t[i], ^{ [gHub stopAll]; }); dispatch_resume(t[i]); }
     [NSApp run]; return 0;
 }
@@ -1077,11 +1111,12 @@ int main(int c, const char **v) { @autoreleasepool {
         return cmd ? 1 : 0;
     }
     for (NSString *k in @[@"in", @"by"]) { NSString *s = [[r[k] componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "]; s = [s stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]; r[k] = s.length ? s : nil; }
-    if ([cmd isEqual:@"open"]) for (NSUInteger i = 1; i < a.count; i++) if (![a[i] containsString:@"://"]) a[i] = [NSURL fileURLWithPath:a[i]].path;
+    if ([cmd isEqual:@"open"]) for (NSUInteger i = 1; i < a.count; i++) if ([a[i] length] && ![a[i] containsString:@"://"]) a[i] = [NSURL fileURLWithPath:a[i]].path;
     int s = start ? reach(NSBundle.mainBundle.executablePath.fileSystemRepresentation) : dial();
     if (s < 0) { if (!start) fprintf(stderr, "No space is open. Run: space start\n"); return 1; }
-    NSData *d = [NSJSONSerialization dataWithJSONObject:r options:0 error:nil]; write(s, d.bytes, d.length);
+    NSMutableData *d = [[NSJSONSerialization dataWithJSONObject:r options:0 error:nil] mutableCopy]; [d appendBytes:"\n" length:1]; signal(SIGPIPE, SIG_IGN);
+    for (size_t at = 0; at < d.length;) { ssize_t k = write(s, (char *)d.bytes + at, d.length - at); if (k <= 0) break; at += k; }
     NSMutableData *out = [NSMutableData new]; char buf[4096]; ssize_t n; while ((n = read(s, buf, sizeof buf)) > 0) [out appendBytes:buf length:n];
-    if (out.length < 2) return 1;
+    if (out.length < 2) { fprintf(stderr, "The space program ended before it answered\n"); return 1; }
     int code = ((char *)out.bytes)[0] - '0'; fwrite((char *)out.bytes + 1, 1, out.length - 1, code ? stderr : stdout); return code;
 } }

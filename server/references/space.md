@@ -20,6 +20,8 @@ Up to six can be open, each with its own label, apps and preview. Use one per ta
 
 Other agents can work at the same moment as you, each in its own space with its own app. Opening or closing a space doesn't move the others.
 
+The first space makes the whole Mac busy for a second or two while macOS sets up its display. Closing one and opening the next is quick.
+
 Without a name, every command means a space called `Space`. That is fine for a quick try. For real work, name it.
 
 ## Opening apps
