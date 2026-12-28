@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0
+
+- **Spaces.** `mecua space` gives an agent its own display, so it can use apps while
+  you keep your screen, pointer and keyboard. A live preview floats on your screen:
+  drag it anywhere, tuck it into a side, hide it from the menu bar, or step in and
+  use the agent's screen yourself. `mecua space ask` shows you a message there and
+  waits until you are done.
+- **Several at once.** Up to six spaces, each labelled with its agent and task. Their
+  previews stack: scroll to flip through, fan them out, drag one off on its own, or
+  line them all up from the menu bar. Agents can work in them at the same moment.
+- **Your links don't vanish.** Open a link or file while an agent has that app in its
+  space, and the preview comes out to show you where it went.
+- **One approval per app.** Outside the Codex app, every single action asked for
+  permission again. Now a yes counts for that app until you quit or restart your
+  agent, and the prompt says so.
+- **A new skill.** It walks through a job from choosing where to work to cleaning up,
+  and keeps the details in `references/`, which `mecua register` installs with it.
+
 ## 0.1.3
 
 - **Agent guidance is Mecua's own.** The `js` tool description and server
@@ -58,7 +76,7 @@ First release: one line from nothing to an agent driving your Mac.
   API itself when the plugin cache is absent.
 
 **Diagnostics and clients**
-- **`mecua doctor` names what's missing** — server, `cua` API, tool descriptions and
+- **`mecua doctor` names what's missing.** Server, `cua` API, tool descriptions and
   Kit are checked separately.
 - **Honest smoke test.** Missing descriptions are a warning; real failures say why.
   It also reads 391 from the runtime's diff-shaped accessibility output, not only

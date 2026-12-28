@@ -19,3 +19,7 @@ server/runtime
 
 # MECUA Kit ships inside the server payload
 !server/kit/node_modules/
+
+# Built on first use by `mecua space`
+server/space/space
+server/space/space.new.*

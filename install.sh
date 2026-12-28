@@ -37,6 +37,7 @@ if [ -n "${MECUA_SOURCE:-}" ]; then
   [ -d "$MECUA_SOURCE/server" ] || die "MECUA_SOURCE has no server/ folder: $MECUA_SOURCE"
   step "Using local source $MECUA_SOURCE"
   cp -R "$MECUA_SOURCE/server" "$WORK/server"
+  rm -f "$WORK/server/space/space" # built from whatever the source was then; build it afresh
 else
   command -v curl >/dev/null 2>&1 || die "The installer needs curl."
   REF=${MECUA_REF:-}
