@@ -165,6 +165,26 @@ static void bringBack(void) {
     warp(pointerInSpace() && least < 40 ? to : CGPointMake(CGRectGetMidX(m), CGRectGetMidY(m)));
 }
 
+static BOOL windowFrame(AXUIElementRef w, CGRect *f) {
+    CFTypeRef p = NULL, s = NULL; BOOL ok = !AXUIElementCopyAttributeValue(w, kAXPositionAttribute, &p) && !AXUIElementCopyAttributeValue(w, kAXSizeAttribute, &s);
+    if (ok) { AXValueGetValue(p, kAXValueCGPointType, &f->origin); AXValueGetValue(s, kAXValueCGSizeType, &f->size); }
+    if (p) CFRelease(p); if (s) CFRelease(s); return ok;
+}
+static CGPoint middle(CGRect r) { return CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)); }
+// To the middle of a display, smaller if it has to be. The next one lands a little further along.
+static void putWindow(AXUIElementRef w, CGRect f, CGRect on, int n) {
+    CGSize fit = CGSizeMake(MIN(f.size.width, on.size.width - 40), MIN(f.size.height, on.size.height - 70)); int step = (n % 6) * 24;
+    CGPoint to = CGPointMake(on.origin.x + round((on.size.width - fit.width) / 2) + step, on.origin.y + 30 + round((on.size.height - 30 - fit.height) / 2) + step / 2);
+    AXValueRef pos = AXValueCreate(kAXValueCGPointType, &to), size = AXValueCreate(kAXValueCGSizeType, &fit);
+    AXUIElementSetAttributeValue(w, kAXPositionAttribute, pos);
+    if (!CGSizeEqualToSize(fit, f.size)) { AXUIElementSetAttributeValue(w, kAXSizeAttribute, size); AXUIElementSetAttributeValue(w, kAXPositionAttribute, pos); }
+    CFRelease(pos); CFRelease(size);
+}
+static NSArray *windowsOf(pid_t pid) {
+    AXUIElementRef a = AXUIElementCreateApplication(pid); CFArrayRef ws = NULL; AXUIElementSetMessagingTimeout(a, 1);
+    AXUIElementCopyAttributeValue(a, kAXWindowsAttribute, (CFTypeRef *)&ws); CFRelease(a); return CFBridgingRelease(ws) ?: @[];
+}
+
 #pragma mark - Interfaces
 
 @class Deck;
@@ -183,6 +203,7 @@ static void bringBack(void) {
 - (instancetype)initWithName:(NSString *)name by:(NSString *)by;
 - (void)openDisplay:(int)serial then:(void (^)(BOOL ok))then;
 - (void)startCapture:(int)tries;
+- (void)takeOver:(Space *)old;                          // its display, once it is shut
 - (void)shut;
 - (void)style;
 - (void)controls:(BOOL)on;
@@ -273,10 +294,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     else if (!tries) { _vd = nil; then(NO); }
     else after(.05, ^{ [self wait:tries - 1 then:then]; });
 }
-- (void)shut {
-    [_panel orderOut:nil]; for (NSNumber *p in _apps.allKeys) [self forget:p];
-    [_stream stopCaptureWithCompletionHandler:nil]; _stream = nil; _vd = nil;
-}
+- (void)takeOver:(Space *)old { _vd = old->_vd; old->_vd = nil; _display = old.display; _rect = old.rect; [self makePanel]; }
+- (void)shut { [_panel orderOut:nil]; for (NSNumber *p in _apps.allKeys) [self forget:p]; [_stream stopCaptureWithCompletionHandler:nil]; _stream = nil; }
 
 #pragma mark Preview
 
@@ -391,7 +410,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 - (void)startCapture:(int)tries {
     if (!_frames) _frames = dispatch_queue_create("mecua.space.frames", DISPATCH_QUEUE_SERIAL);
     [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *err) { dispatch_async(dispatch_get_main_queue(), ^{
-        if (!self->_vd) return;
+        if (!self->_panel || ![gHub.spaces containsObject:self]) return;
         SCDisplay *mine; for (SCDisplay *d in content.displays) if (d.displayID == self->_display) mine = d;
         if (!mine && tries) { after(.3, ^{ [self startCapture:tries - 1]; }); return; }
         if (!mine) { fprintf(stderr, "no preview: %s\n", err.localizedDescription.UTF8String ?: "display not found"); return; }
@@ -414,25 +433,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource((__bridge AXObserverRef)o), kCFRunLoopCommonModes); [_apps removeObjectForKey:pid];
 }
 
-- (void)windowAppeared:(AXUIElementRef)w {
-    CFTypeRef pv = NULL, sv = NULL; CGPoint p; CGSize s;
-    if (AXUIElementCopyAttributeValue(w, kAXPositionAttribute, &pv) || AXUIElementCopyAttributeValue(w, kAXSizeAttribute, &sv)) { if (pv) CFRelease(pv); return; }
-    AXValueGetValue(pv, kAXValueCGPointType, &p); AXValueGetValue(sv, kAXValueCGSizeType, &s); CFRelease(pv); CFRelease(sv);
-    if (CGRectContainsPoint(_rect, CGPointMake(p.x + s.width / 2, p.y + s.height / 2))) return;
-    CGSize fit = CGSizeMake(MIN(s.width, W - 40), MIN(s.height, H - 70)); int step = (_placed++ % 6) * 24;
-    CGPoint to = CGPointMake(_rect.origin.x + round((W - fit.width) / 2) + step, _rect.origin.y + 30 + round((H - 30 - fit.height) / 2) + step / 2);
-    AXValueRef pos = AXValueCreate(kAXValueCGPointType, &to), size = AXValueCreate(kAXValueCGSizeType, &fit);
-    AXUIElementSetAttributeValue(w, kAXPositionAttribute, pos);
-    if (!CGSizeEqualToSize(fit, s)) { AXUIElementSetAttributeValue(w, kAXSizeAttribute, size); AXUIElementSetAttributeValue(w, kAXPositionAttribute, pos); }
-    CFRelease(pos); CFRelease(size);
-}
-
-- (int)place:(pid_t)pid {
-    AXUIElementRef a = AXUIElementCreateApplication(pid); CFArrayRef ws = NULL; int n = 0;
-    AXUIElementSetMessagingTimeout(a, 1);
-    if (!AXUIElementCopyAttributeValue(a, kAXWindowsAttribute, (CFTypeRef *)&ws) && ws) { n = (int)CFArrayGetCount(ws); for (int i = 0; i < n; i++) [self windowAppeared:CFArrayGetValueAtIndex(ws, i)]; CFRelease(ws); }
-    CFRelease(a); return n;
-}
+- (void)windowAppeared:(AXUIElementRef)w { CGRect f; if (windowFrame(w, &f) && !CGRectContainsPoint(_rect, middle(f))) putWindow(w, f, _rect, _placed++); }
+- (NSUInteger)place:(pid_t)pid { NSArray *ws = windowsOf(pid); for (id w in ws) [self windowAppeared:(__bridge AXUIElementRef)w]; return ws.count; }
 
 - (void)unhide:(pid_t)pid { AXUIElementRef a = AXUIElementCreateApplication(pid); AXUIElementSetAttributeValue(a, kAXHiddenAttribute, kCFBooleanFalse); CFRelease(a); }
 
@@ -672,13 +674,14 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 @implementation Hub {
     NSStatusItem *_status; NSUserDefaults *_saved; int _opening, _hints, _bounces; NSDate *_bounceStart;
+    NSMutableArray<Space *> *_chain;                      // who has each display, or had it last, in the order they hang together
     NSString *_parkedBy; NSMutableArray<dispatch_block_t> *_parked; BOOL _parking, _held; CGPoint _origin, _within;
     id _moves; CGFloat _push; NSDate *_entered; dispatch_source_t _guard; Space *_last;
     NSRunningApplication *_userApp;                      // whatever the user was last in, outside the spaces
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
-    _spaces = [NSMutableArray new]; _decks = [NSMutableArray new]; _parked = [NSMutableArray new]; _saved = [[NSUserDefaults alloc] initWithSuiteName:@"mecua.space"];
+    _spaces = [NSMutableArray new]; _decks = [NSMutableArray new]; _parked = [NSMutableArray new]; _chain = [NSMutableArray new]; _saved = [[NSUserDefaults alloc] initWithSuiteName:@"mecua.space"];
     _userApp = NSWorkspace.sharedWorkspace.frontmostApplication;
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(activated:) name:NSWorkspaceDidActivateApplicationNotification object:nil];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(quit:) name:NSWorkspaceDidTerminateApplicationNotification object:nil];
@@ -702,28 +705,49 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     if ([self named:name]) { reply(@"already open", 0); return; }
     if (_spaces.count + _opening >= kMost) { reply([NSString stringWithFormat:@"%d spaces are open, which is the most. Close one first.", kMost], 1); return; }
     if (_opening) { after(.1, ^{ [self start:name by:by reply:reply]; }); return; } // one at a time
-    int serial = 1; for (BOOL taken = YES; taken;) { taken = NO; for (Space *s in _spaces) if ((int)CGDisplaySerialNumber(s.display) == serial) { taken = YES; serial++; break; } }
-    Space *s = [[Space alloc] initWithName:name by:by]; _opening++; [self hold];
-    [s openDisplay:serial then:^(BOOL ok) {
+    Space *s = [[Space alloc] initWithName:name by:by]; void (^ready)(void) = ^{
+        if (![self->_saved boolForKey:@"apart"] && self->_decks.count) { [self->_decks[0] add:@[s] inFront:NO]; [self->_decks[0] layout:YES]; } else [[self newDeck:s at:[self freeSlot]] layout:YES];
+        [s startCapture:8]; [self styleStatus]; reply(@"open", 0);
+    };
+    for (Space *old in _chain) if (![_spaces containsObject:old]) { [s takeOver:old]; _chain[[_chain indexOfObject:old]] = s; [_spaces addObject:s]; ready(); return; }
+    _opening++; [self hold]; [self open:s tries:8 then:^(BOOL ok) {
         if (!ok) { self->_opening--; reply(@"macOS refused the display", 1); [self park:^{}]; [self leaveIfEmpty]; return; }
-        [self->_spaces addObject:s];
-        [self park:^{
-            self->_opening--; if (![self->_saved boolForKey:@"apart"] && self->_decks.count) { [self->_decks[0] add:@[s] inFront:NO]; [self->_decks[0] layout:YES]; } else [[self newDeck:s at:[self freeSlot]] layout:YES];
-            [s startCapture:8]; [self styleStatus]; reply(@"open", 0);
-        }];
+        [self->_chain addObject:s]; [self->_spaces addObject:s]; [self park:^{ self->_opening--; ready(); }];
     }];
 }
 
+// macOS takes a while to clear away the displays of a program that just quit, and refuses new ones meanwhile.
+- (void)open:(Space *)s tries:(int)tries then:(void (^)(BOOL ok))then {
+    CGDirectDisplayID ids[16]; uint32_t n = 0; CGGetActiveDisplayList(16, ids, &n); int spaces = 0; for (int i = 0; i < (int)n; i++) spaces += isSpace(ids[i]);
+    void (^again)(void) = ^{ after(.7, ^{ [self open:s tries:tries - 1 then:then]; }); };
+    if (spaces > (int)_chain.count && tries) { again(); return; }
+    [s openDisplay:(int)_chain.count + 1 then:^(BOOL ok) { if (ok || !tries) then(ok); else again(); }];
+}
+
+// The display itself stays until the last space closes, and the next space to open takes it over. Without it macOS
+// would push the others together, and an agent about to click in one would miss.
 - (void)close:(Space *)s then:(dispatch_block_t)then {
     if (![_spaces containsObject:s]) { then(); return; }
     if (_inside == s) [self stepOut:NULL restore:YES]; [s cancelAsk];
-    Deck *d = s.deck; CGDirectDisplayID was = s.display; [_spaces removeObject:s]; [d.cards removeObject:s]; if (_last == s) _last = nil;
+    Deck *d = s.deck; [_spaces removeObject:s]; [d.cards removeObject:s]; if (_last == s) _last = nil;
     if (!d.cards.count) [_decks removeObject:d]; else { if (d.cards.count == 1) [d fold]; [d askFirst]; [d layout:YES]; }
-    [self hold]; [s shut]; [self styleStatus]; [self gone:was tries:60 then:^{
-        if (!self->_spaces.count && !self->_opening) { stopServing(); then(); after(.1, ^{ [NSApp terminate:nil]; }); } else [self park:then];
-    }];
+    NSArray *pids = s.apps.allKeys; [s shut]; [self styleStatus];
+    if (!_spaces.count && !_opening) { stopServing(); then(); after(.1, ^{ [NSApp terminate:nil]; }); return; }
+    [self clear:pids]; then();
 }
-- (void)gone:(CGDirectDisplayID)d tries:(int)tries then:(dispatch_block_t)then { if (!tries || !CGDisplayIsActive(d)) then(); else after(.05, ^{ [self gone:d tries:tries - 1 then:then]; }); }
+// Nothing stays, or opens later, on a display that nobody can see. It goes to the user's screen.
+- (void)clear:(NSArray<NSNumber *> *)also {
+    NSMutableArray<Space *> *empty = [_chain mutableCopy]; [empty removeObjectsInArray:_spaces]; if (!empty.count) return;
+    NSMutableSet *pids = [NSMutableSet setWithArray:also]; static int n;
+    for (NSDictionary *w in CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID))) {
+        CGRect f; if ([w[(id)kCGWindowLayer] intValue] || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds], &f)) continue;
+        for (Space *s in empty) if (CGRectContainsPoint(s.rect, middle(f))) [pids addObject:w[(id)kCGWindowOwnerPID]];
+    }
+    for (NSNumber *p in pids) for (id w in windowsOf(p.intValue)) {
+        CGRect f; if (!windowFrame((__bridge AXUIElementRef)w, &f)) continue;
+        for (Space *s in empty) if (CGRectContainsPoint(s.rect, middle(f))) { putWindow((__bridge AXUIElementRef)w, f, CGDisplayBounds(CGMainDisplayID()), n++); break; }
+    }
+}
 - (void)stopAll { [self stepOut:NULL restore:YES]; for (Space *s in _spaces) { [s cancelAsk]; [s.panel orderOut:nil]; } stopServing(); after(.1, ^{ [NSApp terminate:nil]; }); }
 
 #pragma mark Where the displays go
@@ -735,7 +759,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 }
 - (void)displaysChanged {
     if (![_parkedBy isEqual:[self real].description]) [self hold];
-    for (Space *s in _spaces) s.rect = CGDisplayBounds(s.display);
+    for (Space *s in _chain) s.rect = CGDisplayBounds(s.display);
     if (!_parking && ![_parkedBy isEqual:[self real].description]) [self park:^{}];
     for (Deck *d in _decks) [d layout:NO];
 }
@@ -744,7 +768,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 // hangs off a real display and the rest off each other, which leaves the user's own corners alone.
 - (NSArray<NSValue *> *)spots {
     NSMutableArray<NSValue *> *real = [[self real] mutableCopy], *mine = [NSMutableArray new];
-    for (NSUInteger k = 0; k < _spaces.count; k++) {
+    for (NSUInteger k = 0; k < _chain.count; k++) {
         NSArray *all = [mine.reverseObjectEnumerator.allObjects arrayByAddingObjectsFromArray:real]; NSRect spot = NSZeroRect; BOOL found = NO;
         for (NSValue *near in all) { NSRect d = near.rectValue;
             NSPoint corners[] = {{NSMaxX(d), NSMaxY(d)}, {NSMinX(d) - W, NSMaxY(d)}, {NSMaxX(d), NSMinY(d) - H}, {NSMinX(d) - W, NSMinY(d) - H}};
@@ -775,14 +799,14 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 // macOS ignores the place given to a display that is still new, so place all of them together until it holds.
 - (void)parkAgain:(int)tries {
     NSArray<NSValue *> *want = [self spots]; BOOL held = YES; CGDisplayConfigRef c;
-    for (NSUInteger i = 0; i < want.count; i++) if (!CGPointEqualToPoint(CGDisplayBounds(_spaces[i].display).origin, NSPointToCGPoint(want[i].rectValue.origin))) held = NO;
+    for (NSUInteger i = 0; i < want.count; i++) if (!CGPointEqualToPoint(CGDisplayBounds(_chain[i].display).origin, NSPointToCGPoint(want[i].rectValue.origin))) held = NO;
     if (!held && tries && CGBeginDisplayConfiguration(&c) == 0) {
-        for (NSUInteger i = 0; i < want.count; i++) CGConfigureDisplayOrigin(c, _spaces[i].display, want[i].rectValue.origin.x, want[i].rectValue.origin.y);
+        for (NSUInteger i = 0; i < want.count; i++) CGConfigureDisplayOrigin(c, _chain[i].display, want[i].rectValue.origin.x, want[i].rectValue.origin.y);
         CGCompleteDisplayConfiguration(c, kCGConfigureForAppOnly);
     }
     if (!held && tries) { after(.1, ^{ [self parkAgain:tries - 1]; }); return; }
     if (!held) fprintf(stderr, "macOS put a space somewhere else\n");
-    for (Space *s in _spaces) s.rect = CGDisplayBounds(s.display);
+    for (Space *s in _chain) s.rect = CGDisplayBounds(s.display);
     if (_held && (!CGPointEqualToPoint(_origin, _inside.rect.origin) || !CGRectContainsPoint(_inside.rect, cursor()))) { _entered = [NSDate date]; warp(CGPointMake(_inside.rect.origin.x + _within.x, _inside.rect.origin.y + _within.y)); }
     _parkedBy = [self real].description; _parking = _held = NO;
     NSArray *then = _parked.copy; [_parked removeAllObjects]; for (dispatch_block_t b in then) b();
@@ -871,7 +895,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     gBeat = CACurrentMediaTime();
     _guard = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(_guard, DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC, 30 * NSEC_PER_MSEC);
-    dispatch_source_set_event_handler(_guard, ^{ gBeat = CACurrentMediaTime(); [self check]; for (Deck *d in self->_decks) [d tick]; });
+    dispatch_source_set_event_handler(_guard, ^{ gBeat = CACurrentMediaTime(); [self check]; for (Deck *d in self->_decks) [d tick]; static int n; if (++n % 3 == 0) [self clear:@[]]; });
     dispatch_resume(_guard);
     // If this app itself freezes, a second thread still brings the pointer back.
     [NSThread detachNewThreadWithBlock:^{ for (;;) { usleep(300000); if (CACurrentMediaTime() - gBeat > 1.5 && pointerInSpace()) bringBack(); } }];

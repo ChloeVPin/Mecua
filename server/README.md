@@ -101,7 +101,8 @@ has every command and exit code.
   the displays. Control-Option-Escape always brings the pointer back.
 - **A space touches other displays only at a corner,** so the pointer doesn't slide
   in. The first hangs off your main display and the rest off each other. They move
-  when a monitor is added or removed, and their windows go along.
+  when a monitor is added or removed, and their windows go along. A closed space
+  leaves its display for the next one, so closing it doesn't move the others.
 - **Previews stack.** One waiting for the user comes to the front. Previews behind
   another, tucked or hidden update twice a second instead of fifteen times.
 - **Apps open hidden, move, then show.** Windows they open later are moved as they

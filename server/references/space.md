@@ -9,14 +9,16 @@ Commands are `~/.mecua/bin/mecua space ...`. The first one builds the program, w
 | `start NAME --by AGENT` | Opens a space and its preview. Prints `open`, or `already open` if there was one by that name | 0 |
 | `open APP [FILE or URL] --in NAME` | Opens an app there without taking focus. APP is a name, bundle ID or path | 0, or 2 if the app is already open somewhere else |
 | `ask "MESSAGE" --in NAME` | Shows the message on the preview and waits. Prints `done`, `not now` or `cancelled` | 0 done, 3 not now, 1 cancelled |
-| `status` | Every open space, as JSON | 0 |
-| `stop NAME` | Closes the space, and returns once it is gone | 0 |
+| `status` | Every open space, as JSON | 0, or 1 if none is open |
+| `stop NAME` | Closes the space. Windows still in it go to the user's screen, so quit the apps you opened first | 0 |
 
 Everything but `start` exits with 1 and says `No space is open` when there is none. Any other failure is also 1, with the reason in the output.
 
 ## Several spaces
 
 Up to six can be open, each with its own label, apps and preview. Use one per task, so the user can see at a glance who is doing what. Usually that is one for you. Open a second only when you have two separate tasks going, and close each when its task ends.
+
+Other agents can work at the same moment as you, each in its own space with its own app. Opening or closing a space doesn't move the others.
 
 Without a name, every command means a space called `Space`. That is fine for a quick try. For real work, name it.
 
@@ -28,6 +30,7 @@ Open the app with `space open` first, and only then with `cua.getApp`. `getApp` 
 - **"Open with no window yet"** is normal for apps that start empty. Open one yourself, usually with `await app.pressKey("super+n")`. It goes to the space.
 - New windows of an app you opened there go to the space too. Some show on the user's screen for a moment first.
 - An app there that pushes itself to the front is sent back, so the user keeps their keyboard.
+- An app may open with something left in it, like an old sum or an unsaved draft. Read it first. Clear it only if it is clearly nothing the user needs, otherwise start a new document.
 
 ## Handing over
 
@@ -44,7 +47,7 @@ Then:
 | Answer | Do |
 | --- | --- |
 | `done` | Read the state. If the step should have changed something, check that it did |
-| `not now` | Don't ask again. Do what you can without it, and say what is left. If you only wanted to show a result, give it in chat and clean up |
+| `not now` | Don't ask again. Do what you can without it, and say what is left. If you only wanted to show a result, give it in chat and clean up. If your work isn't saved yet, save it where the task said, or ask in chat |
 | `cancelled` | The space or your command was closed. Find out before you go on |
 
 ## While the user is inside

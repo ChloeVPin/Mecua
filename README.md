@@ -55,7 +55,7 @@ Full test: `server/smoke-test.sh` opens Calculator, enters 17 × 23, reads 391, 
 
 ## Safety
 
-The skill tells agents to confirm before anything irreversible, stop at permission dialogs, and never exfiltrate screen content. Those are instructions, not a sandbox: the macOS permission prompts are the hard boundary. You allow each app once per session. One agent should own the desktop at a time. See [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md).
+The skill tells agents to confirm before anything irreversible, stop at permission dialogs, and never exfiltrate screen content. Those are instructions, not a sandbox: the macOS permission prompts are the hard boundary. You allow each app once per session. Agents can work at the same time in spaces of their own. On your screen, one at a time. See [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Notice
 
