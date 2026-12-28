@@ -10,6 +10,8 @@
 - **Several at once.** Up to six spaces, each labelled with its agent and task. Their
   previews stack: scroll to flip through, fan them out, drag one off on its own, or
   line them all up from the menu bar. Agents can work in them at the same moment.
+- **Your links don't vanish.** Open a link or file while an agent has that app in its
+  space, and the preview comes out to show you where it went.
 - **One approval per app.** Outside the Codex app, every single action asked for
   permission again. Now a yes counts for that app until the session ends.
 - **A new skill.** It walks through a job from choosing where to work to cleaning up,

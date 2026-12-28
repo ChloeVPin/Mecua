@@ -29,8 +29,16 @@ Open the app with `space open` first, and only then with `cua.getApp`. `getApp` 
 - **Exit code 2** means the app is open on the user's screen or in another space, and the output says which. In another space, another agent is using it: use a different app or wait. On the user's screen, leave it. Use another app, work on their screen with their agreement, or ask whether you may move it. Only after a yes from the user: add `--take`.
 - **"Open with no window yet"** is normal for apps that start empty. Open one yourself, usually with `await app.pressKey("super+n")`. It goes to the space.
 - New windows of an app you opened there go to the space too. Some show on the user's screen for a moment first.
-- An app there that pushes itself to the front is sent back, so the user keeps their keyboard.
+- An app there that comes to the front is sent back, so the user keeps their keyboard. The preview shows them which app it was, in case it was a link or a file they opened.
 - An app may open with something left in it, like an old sum or an unsaved draft. Read it first. Clear it only if it is clearly nothing the user needs, otherwise start a new document.
+
+## Browsers
+
+A browser belongs to the user more than most apps do. While you have it, a link they click in any other app opens in your space, and so do sign-in pages their apps ask for. The preview comes out and tells them, but they still have to go and get it.
+
+- Use a browser the user isn't using. If they have only one, tell them before you open it, and close it as soon as you are done.
+- Open the page you need with `space open Safari "https://example.com" --in NAME`. Check the address before each step: the tab in front may have changed.
+- A page or tab you didn't open is theirs. Don't read on, click or close it. Tell them, and run `stop NAME`: the window moves to their screen, page and all. Leave the browser running.
 
 ## Handing over
 

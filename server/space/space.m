@@ -207,7 +207,8 @@ static NSArray *windowsOf(pid_t pid) {
 - (void)shut;
 - (void)style;
 - (void)controls:(BOOL)on;
-- (void)hint:(BOOL)on;
+- (void)say:(NSString *)text for:(double)seconds;       // over the picture; nil takes it away
+@property(readonly) BOOL settling;                      // an app is just being opened here
 - (void)open:(NSString *)name items:(NSArray<NSString *> *)items take:(BOOL)take reply:(Reply)reply;
 - (void)windowAppeared:(AXUIElementRef)w;
 - (void)forget:(NSNumber *)pid;
@@ -233,6 +234,7 @@ static NSArray *windowsOf(pid_t pid) {
 - (void)fanOut;
 - (void)fold;
 - (void)show; - (void)tuck; - (void)hide;
+- (void)look:(Space *)s say:(NSString *)text;
 - (void)hover;
 - (void)tick;
 - (void)grabbed:(NSPoint)p; - (void)dragged:(NSPoint)p; - (void)dropped;
@@ -269,7 +271,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 @implementation Space {
     CGVirtualDisplay *_vd; NSString *_by; SCStream *_stream; dispatch_queue_t _frames; int _fps, _placed;
-    NSView *_picture, *_bar, *_controls, *_tag, *_fanView, *_grip, *_hint; Glyph *_tuck, *_fan; NSTextField *_message; BOOL _controlled;
+    NSView *_picture, *_bar, *_controls, *_tag, *_fanView, *_grip, *_hint; Glyph *_tuck, *_fan; NSTextField *_message, *_hintText; BOOL _controlled; int _said; double _came;
 }
 
 - (instancetype)initWithName:(NSString *)name by:(NSString *)by {
@@ -349,10 +351,9 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     _grip = [NSView new]; _grip.wantsLayer = YES; _grip.layer.cornerRadius = 1.5; _grip.layer.backgroundColor = [NSColor colorWithWhite:1 alpha:.85].CGColor; _grip.hidden = YES;
     [_root addSubview:_grip];
 
-    NSTextField *hint = [NSTextField labelWithString:@"Push past an edge to leave, or press ⌃⌥Esc"];
-    hint.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; hint.textColor = NSColor.whiteColor; [hint sizeToFit];
-    NSView *pad = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, hint.frame.size.width + 28, 32)]; hint.frameOrigin = NSMakePoint(14, 8); [pad addSubview:hint];
-    _hint = glass(pad, 16); _hint.frame = NSMakeRect((s.width - pad.frame.size.width) / 2, 28, pad.frame.size.width, 32); _hint.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin; _hint.hidden = YES;
+    _hintText = [NSTextField labelWithString:@""]; _hintText.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; _hintText.textColor = NSColor.whiteColor;
+    NSView *pad = [NSView new]; [pad addSubview:_hintText]; _hint = glass(pad, 16); _hint.hidden = YES;
+    _hint.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin;
     [_picture addSubview:_hint];
 
     _bar = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, kSmall, kBar)];
@@ -395,11 +396,13 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     if (on == _controlled) return; _controlled = on; if (on) _controls.hidden = NO;
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *c) { c.duration = .15; self->_controls.animator.alphaValue = on; } completionHandler:^{ if (!self->_controlled) self->_controls.hidden = YES; }];
 }
-- (void)hint:(BOOL)on {
-    if (!on) { _hint.hidden = YES; return; }
-    _hint.hidden = NO; _hint.alphaValue = 1;
-    after(2.5, ^{ [NSAnimationContext runAnimationGroup:^(NSAnimationContext *c) { c.duration = .4; self->_hint.animator.alphaValue = 0; } completionHandler:^{ self->_hint.hidden = YES; }]; });
+- (void)say:(NSString *)text for:(double)seconds {
+    int me = ++_said; _hint.hidden = !text; if (!text) return;
+    _hintText.stringValue = text; [_hintText sizeToFit]; _hintText.frameOrigin = NSMakePoint(14, 8); CGFloat w = _hintText.frame.size.width + 28;
+    _hint.frame = NSMakeRect(round((_picture.bounds.size.width - w) / 2), 28, w, 32); _hint.alphaValue = 1;
+    after(seconds, ^{ if (me != self->_said) return; [NSAnimationContext runAnimationGroup:^(NSAnimationContext *c) { c.duration = .4; self->_hint.animator.alphaValue = 0; } completionHandler:^{ if (me == self->_said) self->_hint.hidden = YES; }]; });
 }
+- (BOOL)settling { return CACurrentMediaTime() - _came < 2; }
 
 - (SCStreamConfiguration *)config {
     SCStreamConfiguration *c = [SCStreamConfiguration new];
@@ -439,7 +442,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 - (void)unhide:(pid_t)pid { AXUIElementRef a = AXUIElementCreateApplication(pid); AXUIElementSetAttributeValue(a, kAXHiddenAttribute, kCFBooleanFalse); CFRelease(a); }
 
 - (void)adopt:(NSRunningApplication *)app tries:(int)tries then:(Reply)reply {
-    NSNumber *pid = @(app.processIdentifier); Space *old = [gHub home:pid.intValue];
+    NSNumber *pid = @(app.processIdentifier); Space *old = [gHub home:pid.intValue]; _came = CACurrentMediaTime();
     if (old && old != self) [old forget:pid];
     if (!_apps[pid]) {
         AXObserverRef o; AXUIElementRef a = AXUIElementCreateApplication(pid.intValue);
@@ -450,7 +453,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     }
     if (_apps[pid] && [self place:pid.intValue] > 0) {
         [self unhide:pid.intValue];
-        reply([NSString stringWithFormat:@"%@ is in the space (pid %@)", app.localizedName, pid], 0); return;
+        BOOL browser = [[NSWorkspace.sharedWorkspace URLsForApplicationsToOpenURL:[NSURL URLWithString:@"https://localhost"]] containsObject:app.bundleURL];
+        reply([NSString stringWithFormat:@"%@ is in the space (pid %@)%@", app.localizedName, pid, browser ? @". Links the user opens can land here too. A page you didn't open is theirs: leave it alone, and tell them" : @""], 0); return;
     }
     if (tries <= 0) { [self unhide:pid.intValue]; reply([NSString stringWithFormat:@"%@ is open with no window yet. Its windows will go to the space.", app.localizedName], _apps[pid] ? 0 : 1); return; }
     after(.02, ^{ [self adopt:app tries:tries - 1 then:reply]; });
@@ -496,7 +500,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 #pragma mark - Deck
 
-@implementation Deck { NSPoint _grab; CGFloat _lag; CFTimeInterval _loose; BOOL _hover, _visited; int _away; Deck *_onto; }
+@implementation Deck { NSPoint _grab; CGFloat _lag; CFTimeInterval _loose; BOOL _hover, _visited, _wasHidden; int _away, _looks; Deck *_onto; }
 
 - (instancetype)init { self = [super init]; _cards = [NSMutableArray new]; _right = YES; return self; }
 - (Space *)front { return _cards.firstObject; }
@@ -664,9 +668,18 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     [self layout:YES];
 }
 
-- (void)settle:(Preview)p { [gHub stepOut:NULL restore:YES]; _preview = p; _fan = _peek = self.front.grown = NO; [self layout:YES]; }
+- (void)settle:(Preview)p { [gHub stepOut:NULL restore:YES]; _preview = p; _wasHidden = NO; _fan = _peek = self.front.grown = NO; [self layout:YES]; }
 - (void)show { if (_preview == Tucked) _spot.x = [self besideEdge]; [self settle:Shown]; }
 - (void)hide { [self settle:Hidden]; }
+// Something turned up in this one that may be the user's. Bring it out for a moment, even if it was tucked away or hidden.
+- (void)look:(Space *)s say:(NSString *)text {
+    if (_preview == Hidden) { [self settle:Shown]; _wasHidden = YES; } if ([self atEdge]) _peek = YES;
+    if (!_fan && !self.front.ask) [self bring:s]; [s say:text for:5]; [self layout:YES]; int me = ++_looks;
+    after(5.4, ^{
+        if (me != self->_looks) return; if (gHub.inside || [self pointed]) { self->_wasHidden = NO; return; }
+        if (self->_wasHidden) [self hide]; else if (self->_peek) { self->_peek = NO; [self layout:YES]; }
+    });
+}
 - (void)tuck { _right = _spot.x > NSMidX([self area]); [self settle:Tucked]; }
 @end
 
@@ -914,7 +927,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     Deck *d = s.deck; [d fold]; [d bring:s]; _inside = _last = s; s.grown = YES; _push = 0; _entered = [NSDate date];
     NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
     if (front && ![self home:front.processIdentifier]) _userApp = front;
-    [s.panel orderFrontRegardless]; [d hover]; [d layout:YES]; if (_hints++ < 3) [s hint:YES];
+    [s.panel orderFrontRegardless]; [d hover]; [d layout:YES]; if (_hints++ < 3) [s say:@"Push past an edge to leave, or press ⌃⌥Esc" for:2.5];
     warp(CGPointMake(s.rect.origin.x + W / 2, s.rect.origin.y + H / 2));
     _moves = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskMouseMoved handler:^(NSEvent *e) { [self moved:e]; }];
 }
@@ -937,7 +950,7 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
 
 - (void)stepOut:(CGPoint *)to restore:(BOOL)restore {
     Space *s = _inside; if (!s) return;
-    _inside = nil; _held = NO; [s hint:NO]; if (_moves) { [NSEvent removeMonitor:_moves]; _moves = nil; }
+    _inside = nil; _held = NO; [s say:nil for:0]; if (_moves) { [NSEvent removeMonitor:_moves]; _moves = nil; }
     if (to) warp(*to); else if (pointerInSpace()) bringBack();
     if (restore) [self giveBack];
     // Stay large while the pointer is on the preview, so Done is where it was.
@@ -960,6 +973,8 @@ static OSStatus onHotKey(EventHandlerCallRef c, EventRef e, void *ctx) {
     BOOL clicked = since(kCGEventLeftMouseDown) < .5, switched = (CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) & kCGEventFlagMaskCommand) || since(kCGEventFlagsChanged) < .4;
     if (_inside) { if (!ours && !clicked) { _userApp = a; [self stepOut:NULL restore:NO]; } return; }
     if (!ours) { _userApp = a; return; }
+    // It may be a link or a file the user opened, which would seem to vanish.
+    Space *s = [self home:a.processIdentifier]; if (!s.settling) [s.deck look:s say:[NSString stringWithFormat:@"%@ is in here", a.localizedName]];
     if (clicked || switched) return;
     if (!_bounceStart || -_bounceStart.timeIntervalSinceNow > 3) { _bounceStart = [NSDate date]; _bounces = 0; }
     if (++_bounces <= 5) [self giveBack];
