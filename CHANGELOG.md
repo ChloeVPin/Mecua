@@ -76,7 +76,7 @@ First release: one line from nothing to an agent driving your Mac.
   API itself when the plugin cache is absent.
 
 **Diagnostics and clients**
-- **`mecua doctor` names what's missing** — server, `cua` API, tool descriptions and
+- **`mecua doctor` names what's missing.** Server, `cua` API, tool descriptions and
   Kit are checked separately.
 - **Honest smoke test.** Missing descriptions are a warning; real failures say why.
   It also reads 391 from the runtime's diff-shaped accessibility output, not only

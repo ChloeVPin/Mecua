@@ -8,7 +8,7 @@ The calls you need most. The documentation returned by your first call is comple
 await cua.getState();                                                             // what is open
 let app = await cua.getApp("Calculator");                                         // name, bundle ID or path
 let tab = await cua.getTab({ url: "https://example.com" }, { browser: "chrome" });  // a tab that is open
-let tab = await cua.createBrowserTab("chrome", "https://example.com", { sessionName: "🔎 Task" });
+let tab = await cua.createBrowserTab("chrome", "https://example.com", { sessionName: "Task" });
 ```
 
 ## Observe
